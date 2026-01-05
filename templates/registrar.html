@@ -16,7 +16,6 @@
                                 <select class="form-select" id="indicador" required>
                                     <option value="servidor">🖥️ Disponibilidade de Servidores</option>
                                     <option value="estabilidade_rede">📶 Estabilidade da Rede</option>
-                                    <option value="queda_rede">🌐 Índice de Queda (Rede)</option>
                                 </select>
                             </div>
                             <div class="mb-3">
@@ -72,7 +71,9 @@
             <div class="card-body">
                 <p class="small mb-2"><strong>🖥️ Servidores:</strong> Indisponibilidade de servidores</p>
                 <p class="small mb-2"><strong>📶 Estabilidade:</strong> Instabilidade na rede</p>
-                <p class="small mb-0"><strong>🌐 Queda:</strong> Queda total da rede</p>
+                <hr>
+                <p class="small mb-2"><strong>🌐 Índice de Queda:</strong></p>
+                <p class="small text-muted mb-2">Calculado automaticamente! Conta quantos registros de instabilidade de rede existem no período.</p>
                 <hr>
                 <p class="small text-muted mb-0">Para atualizar % de OS, use a aba "Ordens de Serviço"</p>
             </div>

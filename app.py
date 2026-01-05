@@ -184,7 +184,9 @@ INDICADORES = {
         'icone': '🌐',
         'cor': '#e74c3c',
         'tipo': 'contagem',
-        'meta': 0
+        'meta': 0,
+        'auto': True,  # Calculado automaticamente dos registros de instabilidade
+        'descricao': 'Conta registros de instabilidade de rede'
     },
     'os_concluidas': {
         'nome': '% OS Concluídas',
@@ -808,7 +810,7 @@ def gerar_relatorio_html():
     min_rede = sum(r.get('duracao_minutos', 0) for r in regs_rede)
     disp_rede = ((minutos_totais - min_rede) / minutos_totais * 100) if minutos_totais > 0 else 100
     
-    quedas = len([r for r in registros_semana if r.get('indicador') == 'queda_rede'])
+    quedas = len([r for r in registros_semana if r.get('indicador') == 'estabilidade_rede'])
     
     total_os = os_dados.get('abertas', 0) + os_dados.get('concluidas', 0)
     perc_os = (os_dados.get('concluidas', 0) / total_os * 100) if total_os > 0 else 100
@@ -914,7 +916,7 @@ def gerar_pdf_para_email():
     # Calcular indicadores
     disp_srv = calcular_disponibilidade(registros_semana, 'servidor', minutos_totais)
     disp_rede = calcular_disponibilidade(registros_semana, 'estabilidade_rede', minutos_totais)
-    quedas = len([r for r in registros_semana if r.get('indicador') == 'queda_rede'])
+    quedas = len([r for r in registros_semana if r.get('indicador') == 'estabilidade_rede'])
     total_os = os_dados.get('abertas', 0) + os_dados.get('concluidas', 0)
     perc_os = (os_dados.get('concluidas', 0) / total_os * 100) if total_os > 0 else 100
     
@@ -1086,7 +1088,7 @@ def gerar_resumo_indicadores():
     min_rede = sum(r.get('duracao_minutos', 0) for r in regs_rede)
     disp_rede = ((minutos_totais - min_rede) / minutos_totais * 100) if minutos_totais > 0 else 100
     
-    quedas = len([r for r in registros_semana if r.get('indicador') == 'queda_rede'])
+    quedas = len([r for r in registros_semana if r.get('indicador') == 'estabilidade_rede'])
     
     total_os = os_dados.get('abertas', 0) + os_dados.get('concluidas', 0)
     perc_os = (os_dados.get('concluidas', 0) / total_os * 100) if total_os > 0 else 100
@@ -1138,10 +1140,10 @@ def processar_comando_telegram(mensagem, chat_id):
         resp += "/status - Ver indicadores\n"
         resp += "/servidor [min] [desc] - Indisponibilidade servidor\n"
         resp += "/rede [min] [desc] - Instabilidade rede\n"
-        resp += "/queda [desc] - Queda de rede\n"
         resp += "/os [abertas] [concluidas] - Atualizar OS\n"
         resp += "/ajuda - Ver comandos\n"
         resp += "\n<b>Exemplo:</b>\n<code>/servidor 30 Reinício do AD</code>"
+        resp += "\n\n<i>💡 Índice de Queda = qtd de registros de instabilidade</i>"
         return resp
     
     elif texto == '/status':
@@ -1164,11 +1166,6 @@ def processar_comando_telegram(mensagem, chat_id):
             return registrar_via_telegram('estabilidade_rede', minutos, desc)
         except:
             return "❌ Uso: /rede [minutos] [descrição]"
-    
-    elif texto.startswith('/queda'):
-        partes = mensagem.split(' ', 1)
-        desc = partes[1] if len(partes) > 1 else "Via Telegram"
-        return registrar_via_telegram('queda_rede', 1, desc)
     
     elif texto.startswith('/os'):
         try:
@@ -1537,7 +1534,7 @@ def api_dashboard():
     }
     
     # 3. Índice de Queda (Rede)
-    quedas = len([r for r in registros_semana if r.get('indicador') == 'queda_rede'])
+    quedas = len([r for r in registros_semana if r.get('indicador') == 'estabilidade_rede'])
     indicadores_resultado['queda_rede'] = {
         'valor': quedas,
         'texto': str(quedas),
@@ -1565,7 +1562,7 @@ def api_dashboard():
         regs_dia = [r for r in registros if r.get('data_key') == dia_key]
         grafico_7dias['servidor'].append(len([r for r in regs_dia if r.get('indicador') == 'servidor']))
         grafico_7dias['rede'].append(len([r for r in regs_dia if r.get('indicador') == 'estabilidade_rede']))
-        grafico_7dias['quedas'].append(len([r for r in regs_dia if r.get('indicador') == 'queda_rede']))
+        grafico_7dias['quedas'].append(len([r for r in regs_dia if r.get('indicador') == 'estabilidade_rede']))
     
     return jsonify({
         'indicadores': indicadores_resultado,
@@ -1751,7 +1748,7 @@ def api_relatorio_preview():
         })
         
         # 3. Quedas
-        quedas = len([r for r in registros_periodo if r.get('indicador') == 'queda_rede'])
+        quedas = len([r for r in registros_periodo if r.get('indicador') == 'estabilidade_rede'])
         resumo.append({
             'nome': INDICADORES['queda_rede']['nome'],
             'icone': INDICADORES['queda_rede']['icone'],
@@ -1822,7 +1819,7 @@ def api_gerar_pdf():
         
         disp_srv = calcular_disponibilidade(registros_periodo, 'servidor', minutos_totais)
         disp_rede = calcular_disponibilidade(registros_periodo, 'estabilidade_rede', minutos_totais)
-        quedas = len([r for r in registros_periodo if r.get('indicador') == 'queda_rede'])
+        quedas = len([r for r in registros_periodo if r.get('indicador') == 'estabilidade_rede'])
         total_os = os_dados.get('abertas', 0) + os_dados.get('concluidas', 0)
         perc_os = (os_dados.get('concluidas', 0) / total_os * 100) if total_os > 0 else 100
         
@@ -1888,7 +1885,7 @@ def api_gerar_excel():
         
         disp_srv = calcular_disponibilidade(registros_periodo, 'servidor', minutos_totais)
         disp_rede = calcular_disponibilidade(registros_periodo, 'estabilidade_rede', minutos_totais)
-        quedas = len([r for r in registros_periodo if r.get('indicador') == 'queda_rede'])
+        quedas = len([r for r in registros_periodo if r.get('indicador') == 'estabilidade_rede'])
         total_os = os_dados.get('abertas', 0) + os_dados.get('concluidas', 0)
         perc_os = (os_dados.get('concluidas', 0) / total_os * 100) if total_os > 0 else 100
         
