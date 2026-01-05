@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">🔑 Alterar Senha</h1>
+
+<div class="row justify-content-center">
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-key"></i> Nova Senha
+            </div>
+            <div class="card-body">
+                {% if erro %}
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-triangle"></i> {{ erro }}
+                </div>
+                {% endif %}
+                
+                {% if sucesso %}
+                <div class="alert alert-success">
+                    <i class="bi bi-check-circle"></i> {{ sucesso }}
+                </div>
+                {% endif %}
+                
+                <form method="POST" action="/alterar-senha">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Senha Atual</label>
+                        <input type="password" class="form-control" name="senha_atual" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nova Senha</label>
+                        <input type="password" class="form-control" name="nova_senha" required minlength="4">
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Confirmar Nova Senha</label>
+                        <input type="password" class="form-control" name="confirma_senha" required minlength="4">
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> Alterar Senha
+                        </button>
+                        <a href="/" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> Voltar
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

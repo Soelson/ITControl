@@ -1,0 +1,423 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="page-title mb-1">{{ gmud.numero }}</h1>
+        <span class="badge bg-{{ status_gmud[gmud.status].cor }} fs-6">
+            {{ status_gmud[gmud.status].icone }} {{ status_gmud[gmud.status].nome }}
+        </span>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/gmud" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Voltar
+        </a>
+        <a href="/api/gmud/{{ gmud.id }}/pdf" class="btn btn-outline-danger" target="_blank">
+            <i class="bi bi-file-pdf"></i> PDF
+        </a>
+        {% if gmud.status in ['rascunho', 'aguardando'] %}
+        <a href="/gmud/{{ gmud.id }}/editar" class="btn btn-warning">
+            <i class="bi bi-pencil"></i> Editar
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row">
+    <!-- Coluna Principal -->
+    <div class="col-lg-8">
+        <!-- Informações Gerais -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-info-circle"></i> Informações Gerais
+            </div>
+            <div class="card-body">
+                <h4>{{ gmud.titulo }}</h4>
+                
+                <div class="row mt-3">
+                    <div class="col-md-4 mb-3">
+                        <strong>Tipo:</strong><br>
+                        <span class="badge bg-{{ tipos[gmud.tipo].cor }}">{{ tipos[gmud.tipo].nome }}</span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <strong>Impacto:</strong><br>
+                        <span class="badge bg-{{ impactos[gmud.impacto].cor }}">{{ impactos[gmud.impacto].nome }}</span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <strong>Risco:</strong><br>
+                        <span class="badge bg-{{ riscos[gmud.risco].cor }}">{{ riscos[gmud.risco].nome }}</span>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <h6>Descrição</h6>
+                <p class="text-muted" style="white-space: pre-line;">{{ gmud.descricao }}</p>
+                
+                <h6>Justificativa</h6>
+                <p class="text-muted" style="white-space: pre-line;">{{ gmud.justificativa }}</p>
+                
+                {% if gmud.sistemas_afetados %}
+                <h6>Sistemas/Serviços Afetados</h6>
+                <p class="text-muted" style="white-space: pre-line;">{{ gmud.sistemas_afetados }}</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Planos -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-list-check"></i> Planos
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-tabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active" data-bs-toggle="tab" href="#planoExecucao">Execução</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#planoRollback">Rollback</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#planoTeste">Teste</a>
+                    </li>
+                </ul>
+                <div class="tab-content pt-3">
+                    <div class="tab-pane fade show active" id="planoExecucao">
+                        <pre class="bg-light p-3 rounded" style="white-space: pre-wrap;">{{ gmud.plano_execucao }}</pre>
+                    </div>
+                    <div class="tab-pane fade" id="planoRollback">
+                        <pre class="bg-light p-3 rounded" style="white-space: pre-wrap;">{{ gmud.plano_rollback }}</pre>
+                    </div>
+                    <div class="tab-pane fade" id="planoTeste">
+                        <pre class="bg-light p-3 rounded" style="white-space: pre-wrap;">{{ gmud.plano_teste or 'Não definido' }}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Checklist -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="bi bi-check2-square"></i> Checklist</span>
+                <span id="checklistProgress" class="badge bg-secondary">0/0</span>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for item in gmud.checklist %}
+                    <div class="col-md-6 mb-2">
+                        <div class="form-check">
+                            <input class="form-check-input checklist-item" type="checkbox" 
+                                   id="check_{{ item.id }}" data-id="{{ item.id }}"
+                                   {% if item.marcado %}checked{% endif %}
+                                   {% if gmud.status in ['concluida', 'cancelada', 'rollback'] %}disabled{% endif %}>
+                            <label class="form-check-label {% if item.marcado %}text-decoration-line-through text-muted{% endif %}" 
+                                   for="check_{{ item.id }}">
+                                {{ item.item }}
+                            </label>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if gmud.status not in ['concluida', 'cancelada', 'rollback'] %}
+                <button class="btn btn-sm btn-outline-primary mt-2" onclick="salvarChecklist()">
+                    <i class="bi bi-save"></i> Salvar Checklist
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Observações -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-chat-dots"></i> Observações
+            </div>
+            <div class="card-body">
+                <div id="listaObservacoes">
+                    {% if gmud.observacoes %}
+                    {% for obs in gmud.observacoes %}
+                    <div class="border-bottom pb-2 mb-2">
+                        <small class="text-muted">{{ obs.data }} - {{ obs.usuario }}</small>
+                        <p class="mb-0">{{ obs.texto }}</p>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <p class="text-muted">Nenhuma observação</p>
+                    {% endif %}
+                </div>
+                
+                {% if gmud.status not in ['concluida', 'cancelada', 'rollback'] %}
+                <hr>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="novaObservacao" 
+                           placeholder="Adicionar observação...">
+                    <button class="btn btn-outline-primary" onclick="adicionarObservacao()">
+                        <i class="bi bi-plus"></i> Adicionar
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Coluna Lateral -->
+    <div class="col-lg-4">
+        <!-- Ações de Status -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-lightning"></i> Ações
+            </div>
+            <div class="card-body">
+                {% if gmud.status == 'rascunho' %}
+                <button class="btn btn-warning w-100 mb-2" onclick="alterarStatus('aguardando')">
+                    <i class="bi bi-send"></i> Enviar para Aprovação
+                </button>
+                {% endif %}
+                
+                {% if gmud.status == 'aguardando' %}
+                <button class="btn btn-success w-100 mb-2" onclick="alterarStatus('aprovada')">
+                    <i class="bi bi-check-circle"></i> Aprovar
+                </button>
+                <button class="btn btn-danger w-100 mb-2" onclick="alterarStatus('cancelada', 'Motivo da rejeição')">
+                    <i class="bi bi-x-circle"></i> Rejeitar
+                </button>
+                {% endif %}
+                
+                {% if gmud.status == 'aprovada' %}
+                <button class="btn btn-primary w-100 mb-2" onclick="alterarStatus('em_execucao')">
+                    <i class="bi bi-play-circle"></i> Iniciar Execução
+                </button>
+                {% endif %}
+                
+                {% if gmud.status == 'em_execucao' %}
+                <button class="btn btn-success w-100 mb-2" onclick="alterarStatus('concluida')">
+                    <i class="bi bi-check2-circle"></i> Concluir com Sucesso
+                </button>
+                <button class="btn btn-danger w-100 mb-2" onclick="alterarStatus('rollback', 'Motivo do rollback')">
+                    <i class="bi bi-arrow-counterclockwise"></i> Executar Rollback
+                </button>
+                {% endif %}
+                
+                {% if gmud.status in ['rascunho', 'aguardando', 'aprovada'] %}
+                <hr>
+                <button class="btn btn-outline-danger w-100" onclick="alterarStatus('cancelada', 'Motivo do cancelamento')">
+                    <i class="bi bi-x-lg"></i> Cancelar GMUD
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Responsáveis -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-people"></i> Responsáveis
+            </div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Responsável:</strong> {{ gmud.responsavel }}</p>
+                <p class="mb-1"><strong>Executor:</strong> {{ gmud.executor or 'Não definido' }}</p>
+                <p class="mb-0"><strong>Aprovador:</strong> {{ gmud.aprovador or 'Aguardando' }}</p>
+            </div>
+        </div>
+        
+        <!-- Agenda -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-calendar"></i> Agendamento
+            </div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Data Prevista:</strong> {{ gmud.data_prevista or 'Não definida' }}</p>
+                <p class="mb-1"><strong>Horário:</strong> {{ gmud.hora_inicio or '--:--' }} - {{ gmud.hora_fim or '--:--' }}</p>
+                <p class="mb-0"><strong>Duração:</strong> {{ gmud.duracao_estimada or 'Não estimada' }}</p>
+            </div>
+        </div>
+        
+        <!-- Datas -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-clock-history"></i> Datas
+            </div>
+            <div class="card-body small">
+                <p class="mb-1"><strong>Criação:</strong> {{ gmud.data_criacao }}</p>
+                <p class="mb-1"><strong>Última Atualização:</strong> {{ gmud.data_atualizacao }}</p>
+                {% if gmud.data_conclusao %}
+                <p class="mb-0"><strong>Conclusão:</strong> {{ gmud.data_conclusao }}</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Histórico -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-journal-text"></i> Histórico
+            </div>
+            <div class="card-body" style="max-height: 300px; overflow-y: auto;">
+                {% for h in gmud.historico|reverse %}
+                <div class="border-bottom pb-2 mb-2">
+                    <small class="text-muted d-block">{{ h.data }}</small>
+                    <small class="fw-bold">{{ h.usuario }}</small>
+                    <small class="d-block">{{ h.acao }}</small>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Observação -->
+<div class="modal fade" id="modalObservacao" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Adicionar Observação</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="statusParaAlterar">
+                <textarea class="form-control" id="observacaoStatus" rows="3" 
+                          placeholder="Digite a observação..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="confirmarAlteracaoStatus()">Confirmar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const gmudId = '{{ gmud.id }}';
+let modalObservacao;
+
+document.addEventListener('DOMContentLoaded', () => {
+    modalObservacao = new bootstrap.Modal(document.getElementById('modalObservacao'));
+    atualizarProgressoChecklist();
+});
+
+function atualizarProgressoChecklist() {
+    const items = document.querySelectorAll('.checklist-item');
+    const marcados = document.querySelectorAll('.checklist-item:checked').length;
+    document.getElementById('checklistProgress').textContent = `${marcados}/${items.length}`;
+}
+
+async function salvarChecklist() {
+    const checklist = [];
+    document.querySelectorAll('.checklist-item').forEach(item => {
+        checklist.push({
+            id: parseInt(item.dataset.id),
+            item: item.nextElementSibling.textContent.trim(),
+            marcado: item.checked
+        });
+    });
+    
+    showLoading();
+    try {
+        const resp = await fetch(`/api/gmud/${gmudId}/checklist`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ checklist: checklist })
+        });
+        const result = await resp.json();
+        
+        if (result.success) {
+            showToast('Checklist salvo!', 'success');
+            atualizarProgressoChecklist();
+        } else {
+            showToast('Erro ao salvar', 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao salvar', 'error');
+    }
+    hideLoading();
+}
+
+function alterarStatus(novoStatus, pedirObservacao = null) {
+    if (pedirObservacao) {
+        document.getElementById('statusParaAlterar').value = novoStatus;
+        document.getElementById('observacaoStatus').value = '';
+        document.getElementById('observacaoStatus').placeholder = pedirObservacao;
+        modalObservacao.show();
+    } else {
+        if (!confirm('Confirma a alteração de status?')) return;
+        executarAlteracaoStatus(novoStatus, '');
+    }
+}
+
+async function confirmarAlteracaoStatus() {
+    const novoStatus = document.getElementById('statusParaAlterar').value;
+    const observacao = document.getElementById('observacaoStatus').value;
+    
+    if (!observacao && novoStatus !== 'aprovada') {
+        showToast('Digite uma observação', 'warning');
+        return;
+    }
+    
+    modalObservacao.hide();
+    executarAlteracaoStatus(novoStatus, observacao);
+}
+
+async function executarAlteracaoStatus(novoStatus, observacao) {
+    showLoading();
+    try {
+        const resp = await fetch(`/api/gmud/${gmudId}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: novoStatus, observacao: observacao })
+        });
+        const result = await resp.json();
+        
+        if (result.success) {
+            showToast('Status alterado!', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showToast('Erro: ' + result.error, 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao alterar status', 'error');
+    }
+    hideLoading();
+}
+
+async function adicionarObservacao() {
+    const texto = document.getElementById('novaObservacao').value.trim();
+    if (!texto) {
+        showToast('Digite uma observação', 'warning');
+        return;
+    }
+    
+    showLoading();
+    try {
+        const resp = await fetch(`/api/gmud/${gmudId}/observacao`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ texto: texto })
+        });
+        const result = await resp.json();
+        
+        if (result.success) {
+            showToast('Observação adicionada!', 'success');
+            document.getElementById('novaObservacao').value = '';
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showToast('Erro ao adicionar', 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao adicionar', 'error');
+    }
+    hideLoading();
+}
+
+// Atualizar visual do checklist ao marcar
+document.querySelectorAll('.checklist-item').forEach(item => {
+    item.addEventListener('change', function() {
+        const label = this.nextElementSibling;
+        if (this.checked) {
+            label.classList.add('text-decoration-line-through', 'text-muted');
+        } else {
+            label.classList.remove('text-decoration-line-through', 'text-muted');
+        }
+        atualizarProgressoChecklist();
+    });
+});
+</script>
+{% endblock %}

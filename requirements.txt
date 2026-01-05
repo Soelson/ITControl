@@ -1,0 +1,18 @@
+# Sistema de Relatórios de TI - Web v2.0
+# Dependências Python
+
+# Framework Web
+flask>=2.3.0
+
+# Geração de PDFs
+reportlab>=4.0.0
+fpdf2>=2.7.0
+
+# Exportação para Excel
+openpyxl>=3.1.0
+
+# Requisições HTTP (Telegram)
+requests>=2.28.0
+
+# Agendador de tarefas
+APScheduler>=3.10.0

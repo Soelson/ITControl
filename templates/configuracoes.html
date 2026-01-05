@@ -1,0 +1,461 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">⚙️ Configurações</h1>
+
+<!-- Nav Tabs -->
+<ul class="nav nav-tabs mb-4" role="tablist">
+    <li class="nav-item">
+        <a class="nav-link active" data-bs-toggle="tab" href="#tabTelegram">
+            <i class="bi bi-telegram"></i> Telegram
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="tab" href="#tabEmail">
+            <i class="bi bi-envelope"></i> Email
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" data-bs-toggle="tab" href="#tabGeral">
+            <i class="bi bi-sliders"></i> Geral
+        </a>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- TAB TELEGRAM -->
+    <div class="tab-pane fade show active" id="tabTelegram">
+        <div class="row">
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-telegram"></i> Integração Telegram</div>
+                    <div class="card-body">
+                        <form id="formTelegram">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Bot Token</label>
+                                <input type="text" class="form-control" id="botToken" value="{{ telegram.bot_token }}" placeholder="123456789:ABCDEF...">
+                                <small class="text-muted">Obtido do @BotFather</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Chat ID</label>
+                                <input type="text" class="form-control" id="chatId" value="{{ telegram.chat_id }}" placeholder="123456789">
+                                <small class="text-muted">Seu ID pessoal ou do grupo</small>
+                            </div>
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="telegramAtivo" {% if telegram.ativo %}checked{% endif %}>
+                                    <label class="form-check-label">Ativar integração</label>
+                                </div>
+                            </div>
+                            
+                            <hr>
+                            <h6 class="mb-3"><i class="bi bi-bell"></i> Notificações Automáticas</h6>
+                            
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="notifManha" {% if telegram.notif_manha %}checked{% endif %}>
+                                        <label class="form-check-label">🌅 Manhã</label>
+                                    </div>
+                                    <input type="time" class="form-control form-control-sm mt-1" id="horaManha" value="{{ telegram.hora_manha or '08:00' }}">
+                                </div>
+                                <div class="col-6">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="notifTarde" {% if telegram.notif_tarde %}checked{% endif %}>
+                                        <label class="form-check-label">🌆 Fim do dia</label>
+                                    </div>
+                                    <input type="time" class="form-control form-control-sm mt-1" id="horaTarde" value="{{ telegram.hora_tarde or '18:00' }}">
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex gap-2 flex-wrap">
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Salvar</button>
+                                <button type="button" class="btn btn-outline-info" onclick="testarTelegram()">
+                                    <i class="bi bi-send"></i> Testar
+                                </button>
+                                <button type="button" class="btn btn-outline-success" onclick="enviarStatusTelegram()">
+                                    <i class="bi bi-bar-chart"></i> Enviar Status
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-robot"></i> Comandos do Bot</div>
+                    <div class="card-body">
+                        <p class="small text-muted mb-3">Envie estes comandos para o bot no Telegram:</p>
+                        <table class="table table-sm small">
+                            <tr><td><code>/status</code></td><td>Ver indicadores atuais</td></tr>
+                            <tr><td><code>/servidor 30 Descrição</code></td><td>Registrar indisponibilidade</td></tr>
+                            <tr><td><code>/rede 15 Descrição</code></td><td>Registrar instabilidade rede</td></tr>
+                            <tr><td><code>/queda Descrição</code></td><td>Registrar queda de rede</td></tr>
+                            <tr><td><code>/os 5 45</code></td><td>Atualizar OS</td></tr>
+                            <tr><td><code>/ajuda</code></td><td>Ver todos os comandos</td></tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- TAB EMAIL -->
+    <div class="tab-pane fade" id="tabEmail">
+        <div class="row">
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-envelope"></i> Configuração SMTP</div>
+                    <div class="card-body">
+                        <form id="formEmail">
+                            <div class="row">
+                                <div class="col-8 mb-3">
+                                    <label class="form-label fw-bold">Servidor SMTP</label>
+                                    <input type="text" class="form-control" id="smtpServer" placeholder="smtp.gmail.com">
+                                </div>
+                                <div class="col-4 mb-3">
+                                    <label class="form-label fw-bold">Porta</label>
+                                    <input type="number" class="form-control" id="smtpPort" value="587">
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Usuário SMTP</label>
+                                <input type="text" class="form-control" id="smtpUser" placeholder="seu-email@gmail.com">
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Senha SMTP</label>
+                                <input type="password" class="form-control" id="smtpPassword" placeholder="Senha ou App Password">
+                                <small class="text-muted" id="senhaStatus"></small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="smtpSsl">
+                                    <label class="form-check-label">Usar SSL (porta 465)</label>
+                                </div>
+                            </div>
+                            
+                            <hr>
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Remetente (De)</label>
+                                <input type="email" class="form-control" id="emailRemetente" placeholder="ti@empresa.com.br">
+                                <small class="text-muted">Deixe em branco para usar o usuário SMTP</small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Destinatários</label>
+                                <input type="text" class="form-control" id="emailDestinatarios" placeholder="gestor@empresa.com, diretoria@empresa.com">
+                                <small class="text-muted">Separe múltiplos emails por vírgula</small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="emailAtivo">
+                                    <label class="form-check-label">Ativar envio de email</label>
+                                </div>
+                            </div>
+                            
+                            <hr>
+                            <h6 class="mb-3"><i class="bi bi-calendar-week"></i> Relatório Semanal Automático</h6>
+                            
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="envioSemanal">
+                                    <label class="form-check-label">Ativar envio semanal</label>
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-6">
+                                    <label class="form-label">Dia da semana</label>
+                                    <select class="form-select" id="diaSemana">
+                                        <option value="0">Segunda-feira</option>
+                                        <option value="1">Terça-feira</option>
+                                        <option value="2">Quarta-feira</option>
+                                        <option value="3">Quinta-feira</option>
+                                        <option value="4">Sexta-feira</option>
+                                        <option value="5">Sábado</option>
+                                        <option value="6">Domingo</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Horário</label>
+                                    <input type="time" class="form-control" id="horaEnvio" value="08:00">
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex gap-2 flex-wrap">
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Salvar</button>
+                                <button type="button" class="btn btn-outline-info" onclick="testarEmail()">
+                                    <i class="bi bi-send"></i> Testar
+                                </button>
+                                <button type="button" class="btn btn-outline-success" onclick="enviarRelatorioEmail()">
+                                    <i class="bi bi-file-pdf"></i> Enviar Relatório
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-info-circle"></i> Configuração de Email</div>
+                    <div class="card-body">
+                        <h6>📧 Gmail</h6>
+                        <ul class="small">
+                            <li>Servidor: <code>smtp.gmail.com</code></li>
+                            <li>Porta: <code>587</code> (TLS) ou <code>465</code> (SSL)</li>
+                            <li>Use uma <strong>Senha de App</strong> (não sua senha normal)</li>
+                            <li><a href="https://myaccount.google.com/apppasswords" target="_blank">Gerar Senha de App</a></li>
+                        </ul>
+                        
+                        <h6 class="mt-3">📧 Outlook/Office 365</h6>
+                        <ul class="small">
+                            <li>Servidor: <code>smtp.office365.com</code></li>
+                            <li>Porta: <code>587</code></li>
+                        </ul>
+                        
+                        <h6 class="mt-3">📧 Outros</h6>
+                        <ul class="small mb-0">
+                            <li>Consulte as configurações SMTP do seu provedor</li>
+                            <li>Geralmente porta 587 (TLS) ou 465 (SSL)</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="card mt-4">
+                    <div class="card-header"><i class="bi bi-file-text"></i> Sobre o Relatório</div>
+                    <div class="card-body">
+                        <p class="small mb-2">O relatório semanal inclui:</p>
+                        <ul class="small mb-0">
+                            <li>📊 Resumo dos 4 indicadores</li>
+                            <li>📈 Status de cada meta</li>
+                            <li>📋 Contagem de OS</li>
+                            <li>📎 PDF anexado automaticamente</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- TAB GERAL -->
+    <div class="tab-pane fade" id="tabGeral">
+        <div class="row">
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-sliders"></i> Configurações Gerais</div>
+                    <div class="card-body">
+                        <form id="formConfig">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Horas por semana</label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control" id="horasSemana" value="{{ config.horas_semana or 168 }}">
+                                    <span class="input-group-text">horas</span>
+                                </div>
+                                <small class="text-muted">Padrão: 168h (7 dias × 24h)</small>
+                            </div>
+                            <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Salvar</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-6 mb-4">
+                <div class="card">
+                    <div class="card-header"><i class="bi bi-info-circle"></i> Sobre o Sistema</div>
+                    <div class="card-body text-center">
+                        <h5>Sistema de Indicadores de TI</h5>
+                        <p class="text-muted mb-2">Versão 2.0 Web</p>
+                        <hr>
+                        <p class="small mb-1"><strong>4 Indicadores:</strong></p>
+                        <p class="small text-muted mb-3">
+                            🖥️ Servidores | 📶 Rede | 🌐 Quedas | 📋 OS
+                        </p>
+                        <p class="small mb-1"><strong>Integrações:</strong></p>
+                        <p class="small text-muted mb-0">
+                            🤖 Telegram | 📧 Email
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="card mt-4">
+                    <div class="card-header"><i class="bi bi-database"></i> Arquivos de Dados</div>
+                    <div class="card-body">
+                        <ul class="small mb-0">
+                            <li><code>dados_indicadores.json</code> - Registros</li>
+                            <li><code>config_telegram.json</code> - Config Telegram</li>
+                            <li><code>config_email.json</code> - Config Email</li>
+                            <li><code>usuarios.json</code> - Usuários</li>
+                        </ul>
+                        <p class="small text-muted mt-2 mb-0">
+                            <i class="bi bi-lightbulb"></i> Faça backup desses arquivos antes de atualizar!
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Carregar configurações de email ao abrir a aba
+document.querySelector('a[href="#tabEmail"]').addEventListener('shown.bs.tab', carregarConfigEmail);
+
+async function carregarConfigEmail() {
+    try {
+        const resp = await fetch('/api/email');
+        const config = await resp.json();
+        
+        document.getElementById('smtpServer').value = config.smtp_server || '';
+        document.getElementById('smtpPort').value = config.smtp_port || 587;
+        document.getElementById('smtpUser').value = config.smtp_user || '';
+        document.getElementById('smtpSsl').checked = config.smtp_ssl || false;
+        document.getElementById('emailRemetente').value = config.remetente || '';
+        document.getElementById('emailDestinatarios').value = config.destinatarios || '';
+        document.getElementById('emailAtivo').checked = config.ativo || false;
+        document.getElementById('envioSemanal').checked = config.envio_semanal || false;
+        document.getElementById('diaSemana').value = config.dia_semana || 1;
+        document.getElementById('horaEnvio').value = config.hora_envio || '08:00';
+        
+        document.getElementById('senhaStatus').textContent = config.tem_senha ? '✅ Senha configurada' : '';
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+// Telegram
+document.getElementById('formTelegram').addEventListener('submit', async e => {
+    e.preventDefault();
+    const dados = {
+        bot_token: document.getElementById('botToken').value,
+        chat_id: document.getElementById('chatId').value,
+        ativo: document.getElementById('telegramAtivo').checked,
+        notif_manha: document.getElementById('notifManha').checked,
+        notif_tarde: document.getElementById('notifTarde').checked,
+        hora_manha: document.getElementById('horaManha').value,
+        hora_tarde: document.getElementById('horaTarde').value
+    };
+    showLoading();
+    try {
+        const resp = await fetch('/api/telegram', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dados)
+        });
+        const result = await resp.json();
+        showToast(result.success ? 'Telegram configurado!' : 'Erro: ' + result.error, result.success ? 'success' : 'error');
+    } catch (e) { showToast('Erro ao salvar', 'error'); }
+    hideLoading();
+});
+
+async function testarTelegram() {
+    await document.getElementById('formTelegram').dispatchEvent(new Event('submit'));
+    setTimeout(async () => {
+        showLoading();
+        try {
+            const resp = await fetch('/api/telegram/testar', { method: 'POST' });
+            const result = await resp.json();
+            showToast(result.success ? '✅ Teste enviado!' : '❌ ' + result.message, result.success ? 'success' : 'error');
+        } catch (e) { showToast('Erro ao testar', 'error'); }
+        hideLoading();
+    }, 500);
+}
+
+async function enviarStatusTelegram() {
+    showLoading();
+    try {
+        const resp = await fetch('/api/telegram/status', { method: 'POST' });
+        const result = await resp.json();
+        showToast(result.success ? '✅ Status enviado!' : '❌ ' + result.message, result.success ? 'success' : 'error');
+    } catch (e) { showToast('Erro ao enviar', 'error'); }
+    hideLoading();
+}
+
+// Email
+document.getElementById('formEmail').addEventListener('submit', async e => {
+    e.preventDefault();
+    const dados = {
+        smtp_server: document.getElementById('smtpServer').value,
+        smtp_port: document.getElementById('smtpPort').value,
+        smtp_user: document.getElementById('smtpUser').value,
+        smtp_password: document.getElementById('smtpPassword').value,
+        smtp_ssl: document.getElementById('smtpSsl').checked,
+        remetente: document.getElementById('emailRemetente').value,
+        destinatarios: document.getElementById('emailDestinatarios').value,
+        ativo: document.getElementById('emailAtivo').checked,
+        envio_semanal: document.getElementById('envioSemanal').checked,
+        dia_semana: document.getElementById('diaSemana').value,
+        hora_envio: document.getElementById('horaEnvio').value
+    };
+    showLoading();
+    try {
+        const resp = await fetch('/api/email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dados)
+        });
+        const result = await resp.json();
+        showToast(result.success ? 'Email configurado!' : 'Erro: ' + result.error, result.success ? 'success' : 'error');
+        if (result.success) {
+            document.getElementById('smtpPassword').value = '';
+            document.getElementById('senhaStatus').textContent = '✅ Senha configurada';
+        }
+    } catch (e) { showToast('Erro ao salvar', 'error'); }
+    hideLoading();
+});
+
+async function testarEmail() {
+    await document.getElementById('formEmail').dispatchEvent(new Event('submit'));
+    setTimeout(async () => {
+        showLoading();
+        try {
+            const resp = await fetch('/api/email/testar', { method: 'POST' });
+            const result = await resp.json();
+            showToast(result.success ? '✅ Email de teste enviado!' : '❌ ' + result.message, result.success ? 'success' : 'error');
+        } catch (e) { showToast('Erro ao testar', 'error'); }
+        hideLoading();
+    }, 500);
+}
+
+async function enviarRelatorioEmail() {
+    showLoading();
+    try {
+        const resp = await fetch('/api/email/enviar-relatorio', { method: 'POST' });
+        const result = await resp.json();
+        if (result.success) {
+            showToast('✅ Relatório enviado com PDF!', 'success');
+        } else {
+            showToast('❌ ' + (result.message || result.error || 'Erro desconhecido'), 'error');
+        }
+    } catch (e) { 
+        showToast('Erro ao enviar: ' + e.message, 'error'); 
+    }
+    hideLoading();
+}
+
+// Config Geral
+document.getElementById('formConfig').addEventListener('submit', async e => {
+    e.preventDefault();
+    const dados = { horas_semana: parseInt(document.getElementById('horasSemana').value) };
+    showLoading();
+    try {
+        const resp = await fetch('/api/configuracoes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dados)
+        });
+        const result = await resp.json();
+        showToast(result.success ? 'Configurações salvas!' : 'Erro: ' + result.error, result.success ? 'success' : 'error');
+    } catch (e) { showToast('Erro ao salvar', 'error'); }
+    hideLoading();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">📝 Registrar Ocorrência</h1>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-plus-circle"></i> Nova Ocorrência</div>
+            <div class="card-body">
+                <form id="formRegistro">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Indicador</label>
+                                <select class="form-select" id="indicador" required>
+                                    <option value="servidor">🖥️ Disponibilidade de Servidores</option>
+                                    <option value="estabilidade_rede">📶 Estabilidade da Rede</option>
+                                    <option value="queda_rede">🌐 Índice de Queda (Rede)</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Data</label>
+                                <input type="date" class="form-control" id="data" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Responsável</label>
+                                <input type="text" class="form-control" id="responsavel" placeholder="Nome">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light mb-3">
+                                <div class="card-header py-2"><i class="bi bi-clock"></i> Período da Ocorrência</div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-6">
+                                            <label class="form-label">Início</label>
+                                            <input type="time" class="form-control" id="horaInicio" value="08:00" required>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label">Fim</label>
+                                            <input type="time" class="form-control" id="horaFim" value="09:00" required>
+                                        </div>
+                                    </div>
+                                    <div class="text-center mt-3">
+                                        <span class="badge bg-primary fs-6" id="duracao">Duração: 1h 0min</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Descrição</label>
+                        <textarea class="form-control" id="descricao" rows="3" placeholder="Descreva a ocorrência..."></textarea>
+                    </div>
+                    <div class="d-flex gap-2 justify-content-center">
+                        <button type="submit" class="btn btn-success"><i class="bi bi-check-circle"></i> Salvar</button>
+                        <button type="button" class="btn btn-warning" onclick="salvarNotificar()">
+                            <i class="bi bi-telegram"></i> Salvar e Notificar
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="limpar()">
+                            <i class="bi bi-eraser"></i> Limpar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-info-circle"></i> Informações</div>
+            <div class="card-body">
+                <p class="small mb-2"><strong>🖥️ Servidores:</strong> Indisponibilidade de servidores</p>
+                <p class="small mb-2"><strong>📶 Estabilidade:</strong> Instabilidade na rede</p>
+                <p class="small mb-0"><strong>🌐 Queda:</strong> Queda total da rede</p>
+                <hr>
+                <p class="small text-muted mb-0">Para atualizar % de OS, use a aba "Ordens de Serviço"</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('data').value = new Date().toISOString().split('T')[0];
+    calcDuracao();
+});
+
+document.getElementById('horaInicio').addEventListener('change', calcDuracao);
+document.getElementById('horaFim').addEventListener('change', calcDuracao);
+
+function calcDuracao() {
+    const [hi, mi] = document.getElementById('horaInicio').value.split(':').map(Number);
+    const [hf, mf] = document.getElementById('horaFim').value.split(':').map(Number);
+    let ini = hi * 60 + mi, fim = hf * 60 + mf;
+    if (fim < ini) fim += 1440;
+    const dur = fim - ini;
+    document.getElementById('duracao').textContent = `Duração: ${Math.floor(dur/60)}h ${dur%60}min`;
+}
+
+async function salvar(notificar = false) {
+    const d = document.getElementById('data').value;
+    const [a, m, dia] = d.split('-');
+    
+    const dados = {
+        indicador: document.getElementById('indicador').value,
+        data: `${dia}/${m}/${a}`,
+        hora_inicio: document.getElementById('horaInicio').value,
+        hora_fim: document.getElementById('horaFim').value,
+        descricao: document.getElementById('descricao').value,
+        responsavel: document.getElementById('responsavel').value,
+        notificar: notificar
+    };
+    
+    showLoading();
+    try {
+        const resp = await fetch('/api/registros', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dados)
+        });
+        const result = await resp.json();
+        if (result.success) {
+            showToast('Registro salvo com sucesso!');
+            limpar();
+        } else {
+            showToast('Erro: ' + result.error, 'error');
+        }
+    } catch (e) { showToast('Erro ao salvar', 'error'); }
+    hideLoading();
+}
+
+function salvarNotificar() { salvar(true); }
+
+document.getElementById('formRegistro').addEventListener('submit', e => {
+    e.preventDefault();
+    salvar(false);
+});
+
+function limpar() {
+    document.getElementById('formRegistro').reset();
+    document.getElementById('data').value = new Date().toISOString().split('T')[0];
+    document.getElementById('horaInicio').value = '08:00';
+    document.getElementById('horaFim').value = '09:00';
+    calcDuracao();
+}
+</script>
+{% endblock %}

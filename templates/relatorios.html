@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">📄 Relatórios</h1>
+
+<div class="card mb-4">
+    <div class="card-header"><i class="bi bi-calendar-range"></i> Período do Relatório</div>
+    <div class="card-body">
+        <div class="row align-items-end">
+            <div class="col-md-2">
+                <label class="form-label">Data Início</label>
+                <input type="date" class="form-control" id="dataInicio">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Data Fim</label>
+                <input type="date" class="form-control" id="dataFim">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Horas</label>
+                <input type="number" class="form-control" id="horas" value="168">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Atalhos</label>
+                <div class="btn-group w-100">
+                    <button class="btn btn-outline-primary" onclick="setPeriodo(0)">Hoje</button>
+                    <button class="btn btn-outline-primary" onclick="setPeriodo(7)">7 dias</button>
+                    <button class="btn btn-outline-primary" onclick="setPeriodo(30)">30 dias</button>
+                    <button class="btn btn-outline-primary" onclick="setMes()">Este mês</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between">
+        <span><i class="bi bi-table"></i> Resumo dos Indicadores</span>
+        <button class="btn btn-primary btn-sm" onclick="calcPreview()">
+            <i class="bi bi-calculator"></i> Calcular
+        </button>
+    </div>
+    <div class="card-body">
+        <div id="previewContainer">
+            <p class="text-muted text-center py-4">Selecione um período e clique em "Calcular"</p>
+        </div>
+    </div>
+</div>
+
+<div class="text-center">
+    <button class="btn btn-danger btn-lg" onclick="gerarPDF()">
+        <i class="bi bi-file-pdf"></i> Gerar PDF
+    </button>
+    <button class="btn btn-success btn-lg" onclick="gerarExcel()">
+        <i class="bi bi-file-excel"></i> Exportar Excel
+    </button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => setPeriodo(7));
+
+function formatBR(d) {
+    const dt = new Date(d);
+    return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')}/${dt.getFullYear()}`;
+}
+
+function setPeriodo(dias) {
+    const hoje = new Date();
+    const ini = new Date();
+    if (dias > 0) ini.setDate(hoje.getDate() - dias);
+    document.getElementById('dataInicio').value = ini.toISOString().split('T')[0];
+    document.getElementById('dataFim').value = hoje.toISOString().split('T')[0];
+    document.getElementById('horas').value = (dias + 1) * 24 || 24;
+}
+
+function setMes() {
+    const hoje = new Date();
+    const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+    const dias = Math.ceil((hoje - ini) / 86400000) + 1;
+    document.getElementById('dataInicio').value = ini.toISOString().split('T')[0];
+    document.getElementById('dataFim').value = hoje.toISOString().split('T')[0];
+    document.getElementById('horas').value = dias * 24;
+}
+
+async function calcPreview() {
+    const inicio = formatBR(document.getElementById('dataInicio').value);
+    const fim = formatBR(document.getElementById('dataFim').value);
+    const horas = document.getElementById('horas').value;
+    
+    showLoading();
+    try {
+        const resp = await fetch(`/api/relatorio/preview?inicio=${inicio}&fim=${fim}&horas=${horas}`);
+        const data = await resp.json();
+        
+        if (data.success) {
+            let html = `
+                <div class="alert alert-info mb-3">
+                    <strong>Período:</strong> ${data.periodo} | 
+                    <strong>Horas:</strong> ${data.horas}h |
+                    <strong>Registros:</strong> ${data.total_registros}
+                </div>
+                <table class="table table-hover">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Indicador</th>
+                            <th class="text-center">Valor</th>
+                            <th class="text-center">Meta</th>
+                            <th class="text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            data.resumo.forEach(r => {
+                html += `
+                    <tr>
+                        <td><strong>${r.icone} ${r.nome}</strong></td>
+                        <td class="text-center"><strong>${r.valor}</strong></td>
+                        <td class="text-center">${r.meta}</td>
+                        <td class="text-center"><span class="badge bg-${r.status.classe}">${r.status.icone} ${r.status.texto}</span></td>
+                    </tr>
+                `;
+            });
+            html += '</tbody></table>';
+            document.getElementById('previewContainer').innerHTML = html;
+        } else {
+            showToast('Erro: ' + data.error, 'error');
+        }
+    } catch (e) { showToast('Erro ao calcular', 'error'); }
+    hideLoading();
+}
+
+function gerarPDF() {
+    const inicio = formatBR(document.getElementById('dataInicio').value);
+    const fim = formatBR(document.getElementById('dataFim').value);
+    const horas = document.getElementById('horas').value;
+    window.location.href = `/api/relatorio/pdf?inicio=${inicio}&fim=${fim}&horas=${horas}`;
+    showToast('Download iniciado!');
+}
+
+function gerarExcel() {
+    const inicio = formatBR(document.getElementById('dataInicio').value);
+    const fim = formatBR(document.getElementById('dataFim').value);
+    const horas = document.getElementById('horas').value;
+    window.location.href = `/api/relatorio/excel?inicio=${inicio}&fim=${fim}&horas=${horas}`;
+    showToast('Download iniciado!');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Indicadores de TI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #1a5490; --secondary: #2c3e50; }
+        body { font-family: 'Inter', sans-serif; background: #f4f6f9; min-height: 100vh; }
+        .sidebar {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            min-height: 100vh; position: fixed; width: 240px; padding-top: 20px;
+            display: flex; flex-direction: column;
+        }
+        .sidebar .nav-link {
+            color: rgba(255,255,255,0.8); padding: 12px 20px; margin: 4px 12px;
+            border-radius: 8px; transition: all 0.3s;
+        }
+        .sidebar .nav-link:hover { background: rgba(255,255,255,0.1); color: #fff; }
+        .sidebar .nav-link.active { background: rgba(255,255,255,0.2); color: #fff; font-weight: 600; }
+        .sidebar .nav-link i { margin-right: 10px; }
+        .main-content { margin-left: 240px; padding: 25px; }
+        .logo { color: #fff; font-size: 1.2rem; font-weight: 700; padding: 0 20px 25px; text-align: center; }
+        .logo i { font-size: 2rem; display: block; margin-bottom: 8px; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .stat-card { padding: 20px; text-align: center; }
+        .stat-card .stat-icon { font-size: 2.2rem; margin-bottom: 8px; }
+        .stat-card .stat-value { font-size: 1.8rem; font-weight: 700; }
+        .stat-card .stat-label { color: #666; font-size: 0.85rem; }
+        .page-title { font-size: 1.6rem; font-weight: 700; color: var(--secondary); margin-bottom: 20px; }
+        .btn-primary { background: var(--primary); border-color: var(--primary); }
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; }
+        .loading-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.8); display: none;
+            justify-content: center; align-items: center; z-index: 9998;
+        }
+        .user-info {
+            padding: 15px 20px; border-top: 1px solid rgba(255,255,255,0.1);
+            margin-top: auto;
+        }
+        .user-info .user-name { color: #fff; font-weight: 600; font-size: 0.9rem; }
+        .user-info .user-role { color: rgba(255,255,255,0.6); font-size: 0.75rem; }
+        .user-info .btn-logout {
+            color: rgba(255,255,255,0.7); background: rgba(255,255,255,0.1);
+            border: none; padding: 5px 10px; border-radius: 5px; font-size: 0.8rem;
+        }
+        .user-info .btn-logout:hover { background: rgba(255,255,255,0.2); color: #fff; }
+        @media (max-width: 768px) {
+            .sidebar { width: 100%; position: relative; min-height: auto; }
+            .main-content { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;"></div>
+    </div>
+    <div class="toast-container"></div>
+    
+    <div class="d-flex">
+        <nav class="sidebar">
+            <div class="logo">
+                <i class="bi bi-bar-chart-line"></i>
+                Indicadores TI
+            </div>
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link {% if active == 'dashboard' %}active{% endif %}" href="/">
+                        <i class="bi bi-speedometer2"></i> Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if active == 'registrar' %}active{% endif %}" href="/registrar">
+                        <i class="bi bi-plus-circle"></i> Registrar Ocorrência
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if active == 'os' %}active{% endif %}" href="/os">
+                        <i class="bi bi-clipboard-check"></i> Ordens de Serviço
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if active == 'relatorios' %}active{% endif %}" href="/relatorios">
+                        <i class="bi bi-file-earmark-text"></i> Relatórios
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if active == 'historico' %}active{% endif %}" href="/historico">
+                        <i class="bi bi-clock-history"></i> Histórico
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if active == 'configuracoes' %}active{% endif %}" href="/configuracoes">
+                        <i class="bi bi-gear"></i> Configurações
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if active == 'gmud' %}active{% endif %}" href="/gmud">
+                        <i class="bi bi-clipboard2-check"></i> GMUD
+                    </a>
+                </li>
+                {% if session.get('perfil') == 'admin' %}
+                <li class="nav-item">
+                    <a class="nav-link {% if active == 'usuarios' %}active{% endif %}" href="/usuarios">
+                        <i class="bi bi-people"></i> Usuários
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+            
+            <div class="user-info">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="user-name"><i class="bi bi-person-circle"></i> {{ session.get('nome', 'Usuário') }}</div>
+                        <div class="user-role">{{ session.get('perfil', '').title() }}</div>
+                    </div>
+                    <div class="dropdown">
+                        <button class="btn-logout dropdown-toggle" data-bs-toggle="dropdown">
+                            <i class="bi bi-three-dots-vertical"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="/alterar-senha"><i class="bi bi-key"></i> Alterar Senha</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="/logout"><i class="bi bi-box-arrow-left"></i> Sair</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </nav>
+        <main class="main-content flex-grow-1">{% block content %}{% endblock %}</main>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        function showLoading() { document.getElementById('loadingOverlay').style.display = 'flex'; }
+        function hideLoading() { document.getElementById('loadingOverlay').style.display = 'none'; }
+        function showToast(msg, type = 'success') {
+            const container = document.querySelector('.toast-container');
+            const bg = type === 'success' ? 'bg-success' : type === 'error' ? 'bg-danger' : 'bg-warning';
+            const id = 'toast-' + Date.now();
+            container.insertAdjacentHTML('beforeend', `
+                <div id="${id}" class="toast align-items-center text-white ${bg} border-0" role="alert">
+                    <div class="d-flex">
+                        <div class="toast-body">${msg}</div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                    </div>
+                </div>
+            `);
+            const toast = new bootstrap.Toast(document.getElementById(id), { delay: 3000 });
+            toast.show();
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

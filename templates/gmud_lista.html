@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="page-title mb-0">📋 Gestão de Mudanças (GMUD)</h1>
+    <a href="/gmud/nova" class="btn btn-success">
+        <i class="bi bi-plus-circle"></i> Nova GMUD
+    </a>
+</div>
+
+<!-- Filtros -->
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Status</label>
+                <select class="form-select" id="filtroStatus">
+                    <option value="">Todos</option>
+                    {% for key, val in status_gmud.items() %}
+                    <option value="{{ key }}">{{ val.icone }} {{ val.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Tipo</label>
+                <select class="form-select" id="filtroTipo">
+                    <option value="">Todos</option>
+                    {% for key, val in tipos.items() %}
+                    <option value="{{ key }}">{{ val.nome }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Buscar</label>
+                <input type="text" class="form-control" id="filtroBusca" placeholder="Número, título ou responsável...">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-outline-primary w-100" onclick="carregarGmuds()">
+                    <i class="bi bi-search"></i> Filtrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Estatísticas -->
+<div class="row mb-4">
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="card-body py-2">
+                <h4 class="mb-0" id="statTotal">0</h4>
+                <small class="text-muted">Total</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center border-warning">
+            <div class="card-body py-2">
+                <h4 class="mb-0 text-warning" id="statAguardando">0</h4>
+                <small class="text-muted">Aguardando</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center border-info">
+            <div class="card-body py-2">
+                <h4 class="mb-0 text-info" id="statAprovadas">0</h4>
+                <small class="text-muted">Aprovadas</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center border-primary">
+            <div class="card-body py-2">
+                <h4 class="mb-0 text-primary" id="statExecucao">0</h4>
+                <small class="text-muted">Em Execução</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center border-success">
+            <div class="card-body py-2">
+                <h4 class="mb-0 text-success" id="statConcluidas">0</h4>
+                <small class="text-muted">Concluídas</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card text-center border-danger">
+            <div class="card-body py-2">
+                <h4 class="mb-0 text-danger" id="statCanceladas">0</h4>
+                <small class="text-muted">Canceladas</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lista de GMUDs -->
+<div class="card">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Número</th>
+                        <th>Título</th>
+                        <th>Tipo</th>
+                        <th>Status</th>
+                        <th>Responsável</th>
+                        <th>Data Prevista</th>
+                        <th class="text-center">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tabelaGmuds">
+                    <tr><td colspan="7" class="text-center text-muted py-4">Carregando...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const STATUS_GMUD = {{ status_gmud | tojson }};
+const TIPOS_MUDANCA = {{ tipos | tojson }};
+
+document.addEventListener('DOMContentLoaded', () => {
+    carregarGmuds();
+    carregarEstatisticas();
+});
+
+async function carregarEstatisticas() {
+    try {
+        const resp = await fetch('/api/gmud/estatisticas');
+        const stats = await resp.json();
+        
+        document.getElementById('statTotal').textContent = stats.total;
+        document.getElementById('statAguardando').textContent = stats.por_status.aguardando || 0;
+        document.getElementById('statAprovadas').textContent = stats.por_status.aprovada || 0;
+        document.getElementById('statExecucao').textContent = stats.por_status.em_execucao || 0;
+        document.getElementById('statConcluidas').textContent = stats.por_status.concluida || 0;
+        document.getElementById('statCanceladas').textContent = (stats.por_status.cancelada || 0) + (stats.por_status.rollback || 0);
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+async function carregarGmuds() {
+    try {
+        const status = document.getElementById('filtroStatus').value;
+        const tipo = document.getElementById('filtroTipo').value;
+        const busca = document.getElementById('filtroBusca').value.toLowerCase();
+        
+        let url = '/api/gmud?';
+        if (status) url += `status=${status}&`;
+        if (tipo) url += `tipo=${tipo}&`;
+        
+        const resp = await fetch(url);
+        let gmuds = await resp.json();
+        
+        // Filtro de busca local
+        if (busca) {
+            gmuds = gmuds.filter(g => 
+                g.numero.toLowerCase().includes(busca) ||
+                g.titulo.toLowerCase().includes(busca) ||
+                g.responsavel.toLowerCase().includes(busca)
+            );
+        }
+        
+        const tbody = document.getElementById('tabelaGmuds');
+        
+        if (gmuds.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Nenhuma GMUD encontrada</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = gmuds.map(g => {
+            const statusInfo = STATUS_GMUD[g.status] || {};
+            const tipoInfo = TIPOS_MUDANCA[g.tipo] || {};
+            
+            return `
+                <tr style="cursor: pointer;" onclick="window.location='/gmud/${g.id}'">
+                    <td><strong>${g.numero}</strong></td>
+                    <td>${g.titulo.substring(0, 50)}${g.titulo.length > 50 ? '...' : ''}</td>
+                    <td><span class="badge bg-${tipoInfo.cor || 'secondary'}">${tipoInfo.nome || g.tipo}</span></td>
+                    <td><span class="badge bg-${statusInfo.cor || 'secondary'}">${statusInfo.icone || ''} ${statusInfo.nome || g.status}</span></td>
+                    <td>${g.responsavel}</td>
+                    <td>${g.data_prevista || '-'}</td>
+                    <td class="text-center" onclick="event.stopPropagation()">
+                        <a href="/gmud/${g.id}" class="btn btn-sm btn-outline-primary" title="Ver">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                        <a href="/gmud/${g.id}/editar" class="btn btn-sm btn-outline-warning" title="Editar">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <a href="/api/gmud/${g.id}/pdf" class="btn btn-sm btn-outline-danger" title="PDF" target="_blank">
+                            <i class="bi bi-file-pdf"></i>
+                        </a>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+        
+    } catch (e) {
+        console.error(e);
+        showToast('Erro ao carregar GMUDs', 'error');
+    }
+}
+
+// Filtros em tempo real
+document.getElementById('filtroStatus').addEventListener('change', carregarGmuds);
+document.getElementById('filtroTipo').addEventListener('change', carregarGmuds);
+document.getElementById('filtroBusca').addEventListener('input', carregarGmuds);
+</script>
+{% endblock %}

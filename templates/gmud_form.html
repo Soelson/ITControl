@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="page-title mb-0">
+        {% if gmud %}
+        ✏️ Editar GMUD - {{ gmud.numero }}
+        {% else %}
+        ➕ Nova GMUD
+        {% endif %}
+    </h1>
+    <a href="/gmud" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Voltar
+    </a>
+</div>
+
+<form id="formGmud">
+    <!-- Informações Básicas -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-info-circle"></i> Informações Básicas
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label fw-bold">Título da Mudança *</label>
+                    <input type="text" class="form-control" id="titulo" required
+                           value="{{ gmud.titulo if gmud else '' }}"
+                           placeholder="Ex: Atualização do servidor de aplicação">
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Tipo *</label>
+                    <select class="form-select" id="tipo" required>
+                        {% for key, val in tipos.items() %}
+                        <option value="{{ key }}" {% if gmud and gmud.tipo == key %}selected{% endif %}>
+                            {{ val.nome }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Impacto *</label>
+                    <select class="form-select" id="impacto" required>
+                        {% for key, val in impactos.items() %}
+                        <option value="{{ key }}" {% if gmud and gmud.impacto == key %}selected{% endif %}>
+                            {{ val.nome }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Risco *</label>
+                    <select class="form-select" id="risco" required>
+                        {% for key, val in riscos.items() %}
+                        <option value="{{ key }}" {% if gmud and gmud.risco == key %}selected{% endif %}>
+                            {{ val.nome }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="col-12">
+                    <label class="form-label fw-bold">Descrição da Mudança *</label>
+                    <textarea class="form-control" id="descricao" rows="3" required
+                              placeholder="Descreva detalhadamente a mudança a ser realizada">{{ gmud.descricao if gmud else '' }}</textarea>
+                </div>
+                
+                <div class="col-12">
+                    <label class="form-label fw-bold">Justificativa *</label>
+                    <textarea class="form-control" id="justificativa" rows="2" required
+                              placeholder="Por que esta mudança é necessária?">{{ gmud.justificativa if gmud else '' }}</textarea>
+                </div>
+                
+                <div class="col-12">
+                    <label class="form-label fw-bold">Sistemas/Serviços Afetados</label>
+                    <textarea class="form-control" id="sistemas_afetados" rows="2"
+                              placeholder="Liste os sistemas e serviços que serão afetados">{{ gmud.sistemas_afetados if gmud else '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Planos -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-list-check"></i> Planos de Execução
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label fw-bold">Plano de Execução *</label>
+                    <textarea class="form-control" id="plano_execucao" rows="5" required
+                              placeholder="Passo a passo detalhado da execução:
+1. Parar serviço X
+2. Fazer backup do banco
+3. Aplicar atualização
+4. Reiniciar serviço
+5. Validar funcionamento">{{ gmud.plano_execucao if gmud else '' }}</textarea>
+                </div>
+                
+                <div class="col-12">
+                    <label class="form-label fw-bold">Plano de Rollback *</label>
+                    <textarea class="form-control" id="plano_rollback" rows="4" required
+                              placeholder="Procedimento para reverter a mudança em caso de falha:
+1. Parar serviço
+2. Restaurar backup
+3. Reiniciar serviço
+4. Validar funcionamento">{{ gmud.plano_rollback if gmud else '' }}</textarea>
+                </div>
+                
+                <div class="col-12">
+                    <label class="form-label fw-bold">Plano de Teste/Validação</label>
+                    <textarea class="form-control" id="plano_teste" rows="3"
+                              placeholder="Como validar se a mudança foi bem sucedida:
+1. Verificar logs
+2. Testar funcionalidade X
+3. Confirmar com usuários">{{ gmud.plano_teste if gmud else '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Responsáveis e Agenda -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-people"></i> Responsáveis e Agendamento
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Responsável pela GMUD *</label>
+                    <input type="text" class="form-control" id="responsavel" required
+                           value="{{ gmud.responsavel if gmud else '' }}"
+                           placeholder="Nome do responsável">
+                </div>
+                
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Executor</label>
+                    <input type="text" class="form-control" id="executor"
+                           value="{{ gmud.executor if gmud else '' }}"
+                           placeholder="Quem irá executar a mudança">
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Data Prevista *</label>
+                    <input type="date" class="form-control" id="data_prevista" required
+                           value="{{ gmud.data_prevista if gmud else '' }}">
+                </div>
+                
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">Hora Início</label>
+                    <input type="time" class="form-control" id="hora_inicio"
+                           value="{{ gmud.hora_inicio if gmud else '' }}">
+                </div>
+                
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">Hora Fim</label>
+                    <input type="time" class="form-control" id="hora_fim"
+                           value="{{ gmud.hora_fim if gmud else '' }}">
+                </div>
+                
+                <div class="col-md-2">
+                    <label class="form-label fw-bold">Duração</label>
+                    <input type="text" class="form-control" id="duracao_estimada"
+                           value="{{ gmud.duracao_estimada if gmud else '' }}"
+                           placeholder="Ex: 2h">
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Checklist -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-check2-square"></i> Checklist de Preparação
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {% set checklist_items = gmud.checklist if gmud else checklist %}
+                {% for item in checklist_items %}
+                <div class="col-md-6 mb-2">
+                    <div class="form-check">
+                        <input class="form-check-input checklist-item" type="checkbox" 
+                               id="check_{{ item.id }}" data-id="{{ item.id }}"
+                               {% if item.marcado %}checked{% endif %}>
+                        <label class="form-check-label" for="check_{{ item.id }}">
+                            <small class="badge bg-light text-dark">{{ item.categoria }}</small>
+                            {{ item.item }}
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Botões -->
+    <div class="d-flex gap-2 mb-4">
+        <button type="submit" class="btn btn-success">
+            <i class="bi bi-save"></i> Salvar GMUD
+        </button>
+        
+        {% if gmud and gmud.status == 'rascunho' %}
+        <button type="button" class="btn btn-warning" onclick="enviarParaAprovacao()">
+            <i class="bi bi-send"></i> Enviar para Aprovação
+        </button>
+        {% endif %}
+        
+        <a href="/gmud" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const gmudId = '{{ gmud.id if gmud else "" }}';
+const isEdicao = gmudId !== '';
+
+document.getElementById('formGmud').addEventListener('submit', async e => {
+    e.preventDefault();
+    
+    const checklist = [];
+    document.querySelectorAll('.checklist-item').forEach(item => {
+        checklist.push({
+            id: parseInt(item.dataset.id),
+            item: item.nextElementSibling.textContent.trim().split('\n').pop().trim(),
+            categoria: item.nextElementSibling.querySelector('.badge').textContent,
+            marcado: item.checked
+        });
+    });
+    
+    const dados = {
+        titulo: document.getElementById('titulo').value,
+        tipo: document.getElementById('tipo').value,
+        impacto: document.getElementById('impacto').value,
+        risco: document.getElementById('risco').value,
+        descricao: document.getElementById('descricao').value,
+        justificativa: document.getElementById('justificativa').value,
+        sistemas_afetados: document.getElementById('sistemas_afetados').value,
+        plano_execucao: document.getElementById('plano_execucao').value,
+        plano_rollback: document.getElementById('plano_rollback').value,
+        plano_teste: document.getElementById('plano_teste').value,
+        responsavel: document.getElementById('responsavel').value,
+        executor: document.getElementById('executor').value,
+        data_prevista: document.getElementById('data_prevista').value,
+        hora_inicio: document.getElementById('hora_inicio').value,
+        hora_fim: document.getElementById('hora_fim').value,
+        duracao_estimada: document.getElementById('duracao_estimada').value
+    };
+    
+    showLoading();
+    
+    try {
+        let url = '/api/gmud';
+        let method = 'POST';
+        
+        if (isEdicao) {
+            url = `/api/gmud/${gmudId}`;
+            method = 'PUT';
+        }
+        
+        const resp = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dados)
+        });
+        
+        const result = await resp.json();
+        
+        if (result.success) {
+            // Salvar checklist se for edição
+            if (isEdicao) {
+                await fetch(`/api/gmud/${gmudId}/checklist`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ checklist: checklist })
+                });
+            }
+            
+            showToast(isEdicao ? 'GMUD atualizada!' : 'GMUD criada!', 'success');
+            
+            setTimeout(() => {
+                window.location.href = `/gmud/${result.gmud.id}`;
+            }, 1000);
+        } else {
+            showToast('Erro: ' + result.error, 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao salvar', 'error');
+    }
+    
+    hideLoading();
+});
+
+async function enviarParaAprovacao() {
+    if (!confirm('Deseja enviar esta GMUD para aprovação?')) return;
+    
+    // Primeiro salvar
+    document.getElementById('formGmud').dispatchEvent(new Event('submit'));
+    
+    setTimeout(async () => {
+        showLoading();
+        try {
+            const resp = await fetch(`/api/gmud/${gmudId}/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'aguardando' })
+            });
+            
+            const result = await resp.json();
+            
+            if (result.success) {
+                showToast('GMUD enviada para aprovação!', 'success');
+                setTimeout(() => {
+                    window.location.href = `/gmud/${gmudId}`;
+                }, 1000);
+            }
+        } catch (e) {
+            showToast('Erro ao enviar', 'error');
+        }
+        hideLoading();
+    }, 1500);
+}
+</script>
+{% endblock %}

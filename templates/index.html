@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">📊 Dashboard - Indicadores de TI</h1>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="stat-icon text-primary"><i class="bi bi-hdd-rack"></i></div>
+            <div class="stat-value" id="valorServidor">-</div>
+            <div class="stat-label">Disponibilidade de Servidores</div>
+            <div class="mt-2"><span class="badge" id="statusServidor">-</span></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="stat-icon text-success"><i class="bi bi-wifi"></i></div>
+            <div class="stat-value" id="valorRede">-</div>
+            <div class="stat-label">Estabilidade da Rede</div>
+            <div class="mt-2"><span class="badge" id="statusRede">-</span></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="stat-icon text-danger"><i class="bi bi-exclamation-triangle"></i></div>
+            <div class="stat-value" id="valorQuedas">-</div>
+            <div class="stat-label">Índice de Queda (Rede)</div>
+            <div class="mt-2"><span class="badge" id="statusQuedas">-</span></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <div class="stat-icon" style="color:#9b59b6"><i class="bi bi-clipboard-check"></i></div>
+            <div class="stat-value" id="valorOS">-</div>
+            <div class="stat-label">% OS Concluídas</div>
+            <div class="mt-2"><small class="text-muted" id="detalheOS">-</small></div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-info mb-4">
+    <i class="bi bi-calendar"></i> <strong>Período:</strong> <span id="periodoLabel">-</span>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header"><i class="bi bi-graph-up"></i> Ocorrências - Últimos 7 Dias</div>
+    <div class="card-body"><canvas id="chart7Dias" height="80"></canvas></div>
+</div>
+
+<div class="text-center">
+    <button class="btn btn-primary" onclick="carregarDashboard()">
+        <i class="bi bi-arrow-clockwise"></i> Atualizar
+    </button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let chart7Dias = null;
+
+async function carregarDashboard() {
+    showLoading();
+    try {
+        const resp = await fetch('/api/dashboard');
+        const data = await resp.json();
+        const ind = data.indicadores;
+        
+        document.getElementById('valorServidor').textContent = ind.servidor.texto;
+        setBadge('statusServidor', ind.servidor.status);
+        
+        document.getElementById('valorRede').textContent = ind.estabilidade_rede.texto;
+        setBadge('statusRede', ind.estabilidade_rede.status);
+        
+        document.getElementById('valorQuedas').textContent = ind.queda_rede.texto;
+        setBadge('statusQuedas', ind.queda_rede.status);
+        
+        document.getElementById('valorOS').textContent = ind.os_concluidas.texto;
+        document.getElementById('detalheOS').textContent = 
+            `${ind.os_concluidas.concluidas} de ${ind.os_concluidas.abertas + ind.os_concluidas.concluidas} OS`;
+        
+        document.getElementById('periodoLabel').textContent = data.periodo;
+        
+        if (chart7Dias) chart7Dias.destroy();
+        chart7Dias = new Chart(document.getElementById('chart7Dias'), {
+            type: 'bar',
+            data: {
+                labels: data.grafico_7dias.labels,
+                datasets: [
+                    { label: 'Servidores', data: data.grafico_7dias.servidor, backgroundColor: '#3498db' },
+                    { label: 'Rede', data: data.grafico_7dias.rede, backgroundColor: '#27ae60' },
+                    { label: 'Quedas', data: data.grafico_7dias.quedas, backgroundColor: '#e74c3c' }
+                ]
+            },
+            options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+    } catch (e) { showToast('Erro ao carregar', 'error'); }
+    hideLoading();
+}
+
+function setBadge(id, status) {
+    const el = document.getElementById(id);
+    el.textContent = `${status.icone} ${status.texto}`;
+    el.className = `badge bg-${status.classe}`;
+}
+
+document.addEventListener('DOMContentLoaded', carregarDashboard);
+</script>
+{% endblock %}

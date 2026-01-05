@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">👥 Gerenciar Usuários</h1>
+
+<div class="row">
+    <div class="col-lg-5 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-person-plus"></i> Novo Usuário
+            </div>
+            <div class="card-body">
+                <form id="formUsuario">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Usuário (login)</label>
+                        <input type="text" class="form-control" id="novoUsuario" required 
+                               placeholder="Ex: joao.silva" pattern="[a-z0-9._]+" 
+                               title="Apenas letras minúsculas, números, pontos e underline">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nome Completo</label>
+                        <input type="text" class="form-control" id="novoNome" required placeholder="Ex: João Silva">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Perfil</label>
+                        <select class="form-select" id="novoPerfil">
+                            <option value="suporte">Suporte</option>
+                            <option value="admin">Administrador</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Senha Inicial</label>
+                        <input type="text" class="form-control" id="novaSenha" value="mudar123" required>
+                        <small class="text-muted">O usuário deve alterar no primeiro acesso</small>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="bi bi-plus-circle"></i> Criar Usuário
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="bi bi-people"></i> Usuários Cadastrados</span>
+                <button class="btn btn-outline-primary btn-sm" onclick="carregarUsuarios()">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Usuário</th>
+                                <th>Nome</th>
+                                <th>Perfil</th>
+                                <th class="text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaUsuarios">
+                            <tr><td colspan="4" class="text-center text-muted">Carregando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Confirmar Exclusão -->
+<div class="modal fade" id="modalExcluir" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirmar Exclusão</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                Tem certeza que deseja excluir o usuário <strong id="usuarioExcluir"></strong>?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" onclick="confirmarExclusao()">Excluir</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let modalExcluir;
+let usuarioParaExcluir = '';
+
+document.addEventListener('DOMContentLoaded', () => {
+    modalExcluir = new bootstrap.Modal(document.getElementById('modalExcluir'));
+    carregarUsuarios();
+});
+
+async function carregarUsuarios() {
+    try {
+        const resp = await fetch('/api/usuarios');
+        const usuarios = await resp.json();
+        
+        const tbody = document.getElementById('tabelaUsuarios');
+        
+        if (usuarios.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">Nenhum usuário</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = usuarios.map(u => `
+            <tr>
+                <td><strong>${u.usuario}</strong></td>
+                <td>${u.nome}</td>
+                <td>
+                    <span class="badge ${u.perfil === 'admin' ? 'bg-danger' : 'bg-primary'}">
+                        ${u.perfil === 'admin' ? '👑 Admin' : '🔧 Suporte'}
+                    </span>
+                </td>
+                <td class="text-center">
+                    <button class="btn btn-outline-warning btn-sm" onclick="resetarSenha('${u.usuario}')" title="Resetar Senha">
+                        <i class="bi bi-key"></i>
+                    </button>
+                    ${u.usuario !== 'admin' ? `
+                        <button class="btn btn-outline-danger btn-sm" onclick="excluirUsuario('${u.usuario}')" title="Excluir">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    ` : ''}
+                </td>
+            </tr>
+        `).join('');
+        
+    } catch (e) {
+        showToast('Erro ao carregar usuários', 'error');
+    }
+}
+
+document.getElementById('formUsuario').addEventListener('submit', async e => {
+    e.preventDefault();
+    
+    const dados = {
+        usuario: document.getElementById('novoUsuario').value.toLowerCase().trim(),
+        nome: document.getElementById('novoNome').value.trim(),
+        perfil: document.getElementById('novoPerfil').value,
+        senha: document.getElementById('novaSenha').value
+    };
+    
+    showLoading();
+    try {
+        const resp = await fetch('/api/usuarios', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dados)
+        });
+        const result = await resp.json();
+        
+        if (result.success) {
+            showToast('Usuário criado com sucesso!');
+            document.getElementById('formUsuario').reset();
+            document.getElementById('novaSenha').value = 'mudar123';
+            carregarUsuarios();
+        } else {
+            showToast('Erro: ' + result.error, 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao criar usuário', 'error');
+    }
+    hideLoading();
+});
+
+async function resetarSenha(usuario) {
+    if (!confirm(`Resetar a senha do usuário "${usuario}" para "mudar123"?`)) return;
+    
+    showLoading();
+    try {
+        const resp = await fetch(`/api/usuarios/${usuario}/reset`, { method: 'POST' });
+        const result = await resp.json();
+        
+        if (result.success) {
+            showToast(`Senha resetada! Nova senha: ${result.nova_senha}`);
+        } else {
+            showToast('Erro: ' + result.error, 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao resetar senha', 'error');
+    }
+    hideLoading();
+}
+
+function excluirUsuario(usuario) {
+    usuarioParaExcluir = usuario;
+    document.getElementById('usuarioExcluir').textContent = usuario;
+    modalExcluir.show();
+}
+
+async function confirmarExclusao() {
+    modalExcluir.hide();
+    
+    showLoading();
+    try {
+        const resp = await fetch(`/api/usuarios/${usuarioParaExcluir}`, { method: 'DELETE' });
+        const result = await resp.json();
+        
+        if (result.success) {
+            showToast('Usuário excluído!');
+            carregarUsuarios();
+        } else {
+            showToast('Erro: ' + result.error, 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao excluir', 'error');
+    }
+    hideLoading();
+}
+</script>
+{% endblock %}

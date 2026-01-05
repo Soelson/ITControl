@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1 class="page-title">📋 Histórico de Registros</h1>
+
+<div class="card mb-4">
+    <div class="card-header"><i class="bi bi-funnel"></i> Filtros</div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4">
+                <label class="form-label">Indicador</label>
+                <select class="form-select" id="filtroIndicador" onchange="carregar()">
+                    <option value="">Todos</option>
+                    <option value="servidor">🖥️ Disponibilidade de Servidores</option>
+                    <option value="estabilidade_rede">📶 Estabilidade da Rede</option>
+                    <option value="queda_rede">🌐 Índice de Queda (Rede)</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <button class="btn btn-outline-secondary w-100" onclick="limparFiltro()">
+                    <i class="bi bi-x-circle"></i> Limpar Filtro
+                </button>
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <button class="btn btn-outline-danger w-100" onclick="limparTudo()">
+                    <i class="bi bi-trash"></i> Limpar Tudo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between">
+        <span><i class="bi bi-list-ul"></i> Registros</span>
+        <button class="btn btn-outline-primary btn-sm" onclick="carregar()">
+            <i class="bi bi-arrow-clockwise"></i> Atualizar
+        </button>
+    </div>
+    <div class="card-body">
+        <div id="listaRegistros"><p class="text-muted">Carregando...</p></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', carregar);
+
+async function carregar() {
+    const ind = document.getElementById('filtroIndicador').value;
+    let url = '/api/registros';
+    if (ind) url += `?indicador=${ind}`;
+    
+    showLoading();
+    try {
+        const resp = await fetch(url);
+        const registros = await resp.json();
+        
+        const container = document.getElementById('listaRegistros');
+        if (registros.length === 0) {
+            container.innerHTML = '<p class="text-muted text-center py-4">Nenhum registro encontrado</p>';
+        } else {
+            container.innerHTML = registros.map(r => `
+                <div class="d-flex justify-content-between align-items-start border-bottom py-3">
+                    <div>
+                        <h6 class="mb-1">${r.icone} ${r.indicador_nome}</h6>
+                        <small class="text-muted">
+                            📅 ${r.data} | ⏰ ${r.hora_inicio} às ${r.hora_fim} | ⏱️ ${r.duracao_formatada}
+                        </small>
+                        ${r.descricao ? `<p class="mb-0 small text-muted mt-1">${r.descricao.substring(0, 100)}...</p>` : ''}
+                    </div>
+                    <button class="btn btn-outline-danger btn-sm" onclick="excluir('${r.id}')">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+    } catch (e) { showToast('Erro ao carregar', 'error'); }
+    hideLoading();
+}
+
+function limparFiltro() {
+    document.getElementById('filtroIndicador').value = '';
+    carregar();
+}
+
+async function excluir(id) {
+    if (!confirm('Excluir este registro?')) return;
+    showLoading();
+    try {
+        await fetch(`/api/registros/${id}`, { method: 'DELETE' });
+        showToast('Registro excluído!');
+        carregar();
+    } catch (e) { showToast('Erro ao excluir', 'error'); }
+    hideLoading();
+}
+
+async function limparTudo() {
+    if (!confirm('Excluir TODOS os registros? Esta ação não pode ser desfeita!')) return;
+    showLoading();
+    try {
+        await fetch('/api/registros/limpar', { method: 'DELETE' });
+        showToast('Todos os registros excluídos!');
+        carregar();
+    } catch (e) { showToast('Erro ao limpar', 'error'); }
+    hideLoading();
+}
+</script>
+{% endblock %}
