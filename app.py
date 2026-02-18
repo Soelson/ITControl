@@ -102,17 +102,24 @@ CHECKLIST_PADRAO = [
     {'id': 10, 'item': 'Documentação atualizada', 'categoria': 'Documentação'}
 ]
 
+# Versão atual do schema de usuários do sistema
+VERSAO_USUARIOS = "2.0"
+
 # Usuários padrão do sistema
 USUARIOS_PADRAO = {
     'admin': {
         'senha': hashlib.sha256('admin123'.encode()).hexdigest(),
         'nome': 'Administrador',
-        'perfil': 'admin'
+        'perfil': 'admin',
+        'versao': VERSAO_USUARIOS,
+        'criado_em': '2026-01-05 00:00:00'
     },
     'suporte': {
         'senha': hashlib.sha256('suporte123'.encode()).hexdigest(),
         'nome': 'Suporte Técnico',
-        'perfil': 'suporte'
+        'perfil': 'suporte',
+        'versao': VERSAO_USUARIOS,
+        'criado_em': '2026-01-05 00:00:00'
     }
 }
 
@@ -121,7 +128,17 @@ def carregar_usuarios():
     """Carrega usuários do arquivo ou cria com padrão"""
     if os.path.exists(ARQUIVO_USUARIOS):
         with open(ARQUIVO_USUARIOS, 'r', encoding='utf-8') as f:
-            return json.load(f)
+            usuarios = json.load(f)
+        # Migrar registros sem versão
+        atualizado = False
+        for dados in usuarios.values():
+            if 'versao' not in dados:
+                dados['versao'] = VERSAO_USUARIOS
+                dados.setdefault('criado_em', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+                atualizado = True
+        if atualizado:
+            salvar_usuarios(usuarios)
+        return usuarios
     else:
         salvar_usuarios(USUARIOS_PADRAO)
         return USUARIOS_PADRAO
@@ -129,6 +146,9 @@ def carregar_usuarios():
 
 def salvar_usuarios(usuarios):
     """Salva usuários no arquivo"""
+    for dados in usuarios.values():
+        dados.setdefault('versao', VERSAO_USUARIOS)
+        dados.setdefault('criado_em', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
     with open(ARQUIVO_USUARIOS, 'w', encoding='utf-8') as f:
         json.dump(usuarios, f, ensure_ascii=False, indent=2)
 
@@ -2310,7 +2330,9 @@ def api_listar_usuarios():
         lista.append({
             'usuario': user,
             'nome': dados['nome'],
-            'perfil': dados['perfil']
+            'perfil': dados['perfil'],
+            'versao': dados.get('versao', VERSAO_USUARIOS),
+            'criado_em': dados.get('criado_em', '-')
         })
     return jsonify(lista)
 
@@ -2336,7 +2358,9 @@ def api_criar_usuario():
         usuarios[usuario] = {
             'senha': hashlib.sha256(senha.encode()).hexdigest(),
             'nome': nome,
-            'perfil': perfil
+            'perfil': perfil,
+            'versao': VERSAO_USUARIOS,
+            'criado_em': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
         
         salvar_usuarios(usuarios)
