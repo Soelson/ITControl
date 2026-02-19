@@ -59,6 +59,24 @@ ARQUIVO_USUARIOS = os.path.join(DATA_DIR, 'usuarios.json')
 ARQUIVO_EMAIL = os.path.join(DATA_DIR, 'config_email.json')
 ARQUIVO_GMUD = os.path.join(DATA_DIR, 'dados_gmud.json')
 
+# Migração automática: move arquivos da raiz /app para /app/data ao iniciar
+def _migrar_dados_legado():
+    import shutil
+    _mapa = {
+        'dados_indicadores.json': ARQUIVO_DADOS,
+        'config_telegram.json':   ARQUIVO_TELEGRAM,
+        'usuarios.json':          ARQUIVO_USUARIOS,
+        'config_email.json':      ARQUIVO_EMAIL,
+        'dados_gmud.json':        ARQUIVO_GMUD,
+    }
+    for nome, destino in _mapa.items():
+        origem = os.path.join(BASE_DIR, nome)
+        if os.path.exists(origem) and not os.path.exists(destino):
+            shutil.copy2(origem, destino)
+            print(f"[migração] {nome} copiado para {DATA_DIR}/")
+
+_migrar_dados_legado()
+
 # Status possíveis da GMUD
 STATUS_GMUD = {
     'rascunho': {'nome': 'Rascunho', 'cor': 'secondary', 'icone': '📝'},
@@ -1377,7 +1395,12 @@ def filtrar_periodo(registros, data_inicio, data_fim):
     filtrados = []
     for reg in registros:
         try:
-            data_reg = datetime.strptime(reg['data_key'], "%Y-%m-%d")
+            chave = reg.get('data_key')
+            if chave:
+                data_reg = datetime.strptime(chave, "%Y-%m-%d")
+            else:
+                # fallback para registros sem data_key (formato legado)
+                data_reg = datetime.strptime(reg['data'], "%d/%m/%Y")
             if data_inicio <= data_reg <= data_fim:
                 filtrados.append(reg)
         except:
