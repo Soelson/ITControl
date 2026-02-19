@@ -1434,9 +1434,9 @@ def login():
             session['perfil'] = usuarios[usuario]['perfil']
             return redirect(url_for('index'))
         else:
-            return render_template('login.html', erro='Usuário ou senha inválidos')
-    
-    return render_template('login.html')
+            return render_template('login.html', erro='Usuário ou senha inválidos', versao_sistema=VERSAO_USUARIOS)
+
+    return render_template('login.html', versao_sistema=VERSAO_USUARIOS)
 
 
 @app.route('/logout')
