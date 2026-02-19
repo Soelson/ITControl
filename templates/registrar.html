@@ -84,8 +84,15 @@
 
 {% block scripts %}
 <script>
+function isoLocal(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('data').value = new Date().toISOString().split('T')[0];
+    document.getElementById('data').value = isoLocal(new Date());
     calcDuracao();
 });
 
@@ -142,7 +149,7 @@ document.getElementById('formRegistro').addEventListener('submit', e => {
 
 function limpar() {
     document.getElementById('formRegistro').reset();
-    document.getElementById('data').value = new Date().toISOString().split('T')[0];
+    document.getElementById('data').value = isoLocal(new Date());
     document.getElementById('horaInicio').value = '08:00';
     document.getElementById('horaFim').value = '09:00';
     calcDuracao();

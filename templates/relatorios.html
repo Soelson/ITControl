@@ -60,6 +60,15 @@
 <script>
 document.addEventListener('DOMContentLoaded', () => setPeriodo(7));
 
+// Retorna YYYY-MM-DD em horário LOCAL (evita conversão UTC do toISOString)
+function isoLocal(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+// Converte YYYY-MM-DD para DD/MM/YYYY sem criar objeto Date (evita bug de fuso)
 function formatBR(d) {
     const [year, month, day] = d.split('-');
     return `${day}/${month}/${year}`;
@@ -69,8 +78,8 @@ function setPeriodo(dias) {
     const hoje = new Date();
     const ini = new Date();
     if (dias > 0) ini.setDate(hoje.getDate() - dias);
-    document.getElementById('dataInicio').value = ini.toISOString().split('T')[0];
-    document.getElementById('dataFim').value = hoje.toISOString().split('T')[0];
+    document.getElementById('dataInicio').value = isoLocal(ini);
+    document.getElementById('dataFim').value = isoLocal(hoje);
     document.getElementById('horas').value = (dias + 1) * 24 || 24;
 }
 
@@ -78,8 +87,8 @@ function setMes() {
     const hoje = new Date();
     const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
     const dias = Math.ceil((hoje - ini) / 86400000) + 1;
-    document.getElementById('dataInicio').value = ini.toISOString().split('T')[0];
-    document.getElementById('dataFim').value = hoje.toISOString().split('T')[0];
+    document.getElementById('dataInicio').value = isoLocal(ini);
+    document.getElementById('dataFim').value = isoLocal(hoje);
     document.getElementById('horas').value = dias * 24;
 }
 
