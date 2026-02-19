@@ -48,12 +48,16 @@ app.permanent_session_lifetime = timedelta(hours=8)
 # Diretório base para arquivos de dados
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# Diretório de dados persistentes (mapeado como volume Docker)
+DATA_DIR = os.environ.get('DATA_DIR', os.path.join(BASE_DIR, 'data'))
+os.makedirs(DATA_DIR, exist_ok=True)
+
 # Arquivos de dados
-ARQUIVO_DADOS = os.path.join(BASE_DIR, 'dados_indicadores.json')
-ARQUIVO_TELEGRAM = os.path.join(BASE_DIR, 'config_telegram.json')
-ARQUIVO_USUARIOS = os.path.join(BASE_DIR, 'usuarios.json')
-ARQUIVO_EMAIL = os.path.join(BASE_DIR, 'config_email.json')
-ARQUIVO_GMUD = os.path.join(BASE_DIR, 'dados_gmud.json')
+ARQUIVO_DADOS = os.path.join(DATA_DIR, 'dados_indicadores.json')
+ARQUIVO_TELEGRAM = os.path.join(DATA_DIR, 'config_telegram.json')
+ARQUIVO_USUARIOS = os.path.join(DATA_DIR, 'usuarios.json')
+ARQUIVO_EMAIL = os.path.join(DATA_DIR, 'config_email.json')
+ARQUIVO_GMUD = os.path.join(DATA_DIR, 'dados_gmud.json')
 
 # Status possíveis da GMUD
 STATUS_GMUD = {
