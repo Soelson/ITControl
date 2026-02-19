@@ -58,6 +58,7 @@ ARQUIVO_TELEGRAM = os.path.join(DATA_DIR, 'config_telegram.json')
 ARQUIVO_USUARIOS = os.path.join(DATA_DIR, 'usuarios.json')
 ARQUIVO_EMAIL = os.path.join(DATA_DIR, 'config_email.json')
 ARQUIVO_GMUD = os.path.join(DATA_DIR, 'dados_gmud.json')
+ARQUIVO_INCIDENTE = os.path.join(DATA_DIR, 'dados_incidentes.json')
 
 # Migração automática: move arquivos da raiz /app para /app/data ao iniciar
 def _migrar_dados_legado():
@@ -68,6 +69,7 @@ def _migrar_dados_legado():
         'usuarios.json':          ARQUIVO_USUARIOS,
         'config_email.json':      ARQUIVO_EMAIL,
         'dados_gmud.json':        ARQUIVO_GMUD,
+        'dados_incidentes.json':  ARQUIVO_INCIDENTE,
     }
     for nome, destino in _mapa.items():
         origem = os.path.join(BASE_DIR, nome)
@@ -122,6 +124,57 @@ CHECKLIST_PADRAO = [
     {'id': 8, 'item': 'Monitoramento ativo configurado', 'categoria': 'Monitoramento'},
     {'id': 9, 'item': 'Critérios de sucesso definidos', 'categoria': 'Validação'},
     {'id': 10, 'item': 'Documentação atualizada', 'categoria': 'Documentação'}
+]
+
+# ==================== CONSTANTES INCIDENTE ====================
+
+STATUS_INCIDENTE = {
+    'aberto':           {'nome': 'Aberto',           'cor': 'danger',    'icone': '🔴'},
+    'em_investigacao':  {'nome': 'Em Investigação',  'cor': 'warning',   'icone': '🔍'},
+    'em_contencao':     {'nome': 'Em Contenção',     'cor': 'info',      'icone': '🛡️'},
+    'resolvido':        {'nome': 'Resolvido',         'cor': 'success',   'icone': '✅'},
+    'fechado':          {'nome': 'Fechado',           'cor': 'secondary', 'icone': '🔒'},
+    'cancelado':        {'nome': 'Cancelado',         'cor': 'dark',      'icone': '❌'},
+}
+
+CATEGORIAS_INCIDENTE = {
+    'rede':        {'nome': 'Rede',         'cor': 'primary'},
+    'servidor':    {'nome': 'Servidor',     'cor': 'danger'},
+    'aplicacao':   {'nome': 'Aplicação',    'cor': 'warning'},
+    'banco_dados': {'nome': 'Banco de Dados','cor': 'info'},
+    'seguranca':   {'nome': 'Segurança',    'cor': 'dark'},
+    'storage':     {'nome': 'Storage',      'cor': 'secondary'},
+    'energia':     {'nome': 'Energia',      'cor': 'warning'},
+    'outro':       {'nome': 'Outro',        'cor': 'light'},
+}
+
+SEVERIDADES_INCIDENTE = {
+    'critico': {'nome': 'Crítico', 'cor': 'danger'},
+    'alto':    {'nome': 'Alto',    'cor': 'warning'},
+    'medio':   {'nome': 'Médio',   'cor': 'info'},
+    'baixo':   {'nome': 'Baixo',   'cor': 'success'},
+}
+
+AMBIENTES_INCIDENTE = {
+    'producao':      {'nome': 'Produção',      'cor': 'danger'},
+    'homologacao':   {'nome': 'Homologação',   'cor': 'warning'},
+    'desenvolvimento':{'nome': 'Desenvolvimento','cor': 'info'},
+    'todos':         {'nome': 'Todos',          'cor': 'dark'},
+}
+
+CHECKLIST_INCIDENTE = [
+    {'id': 1,  'item': 'Incidente documentado e registrado no sistema',      'categoria': 'Registro'},
+    {'id': 2,  'item': 'Equipe de resposta acionada',                         'categoria': 'Acionamento'},
+    {'id': 3,  'item': 'Usuários e áreas afetadas notificados',               'categoria': 'Comunicação'},
+    {'id': 4,  'item': 'Gestores e supervisores informados',                  'categoria': 'Comunicação'},
+    {'id': 5,  'item': 'Impacto avaliado e classificado (severidade)',         'categoria': 'Análise'},
+    {'id': 6,  'item': 'Causa raiz identificada',                             'categoria': 'Análise'},
+    {'id': 7,  'item': 'Ações de contenção aplicadas',                        'categoria': 'Contenção'},
+    {'id': 8,  'item': 'Solução definitiva implementada e testada',           'categoria': 'Resolução'},
+    {'id': 9,  'item': 'Monitoramento pós-resolução ativado',                 'categoria': 'Monitoramento'},
+    {'id': 10, 'item': 'Relatório de incidente elaborado',                    'categoria': 'Documentação'},
+    {'id': 11, 'item': 'Lições aprendidas documentadas',                      'categoria': 'Documentação'},
+    {'id': 12, 'item': 'Ações preventivas registradas e atribuídas',          'categoria': 'Prevenção'},
 ]
 
 # Versão atual do schema de usuários do sistema
@@ -390,6 +443,270 @@ def enviar_email(assunto, corpo_html, anexo_pdf=None, nome_anexo=None):
 
 
 # ==================== GMUD ====================
+
+# ==================== FUNÇÕES INCIDENTE ====================
+
+def carregar_incidentes():
+    if os.path.exists(ARQUIVO_INCIDENTE):
+        with open(ARQUIVO_INCIDENTE, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    return {'incidentes': [], 'contador': 0}
+
+
+def salvar_incidentes(dados):
+    with open(ARQUIVO_INCIDENTE, 'w', encoding='utf-8') as f:
+        json.dump(dados, f, ensure_ascii=False, indent=2)
+
+
+def gerar_numero_incidente():
+    dados = carregar_incidentes()
+    dados['contador'] = dados.get('contador', 0) + 1
+    salvar_incidentes(dados)
+    return f"INC-{datetime.now().strftime('%Y')}-{dados['contador']:04d}"
+
+
+def obter_incidente_por_id(inc_id):
+    dados = carregar_incidentes()
+    for inc in dados.get('incidentes', []):
+        if inc.get('id') == inc_id:
+            return inc
+    return None
+
+
+def criar_incidente(dados_inc):
+    dados = carregar_incidentes()
+    novo = {
+        'id': datetime.now().strftime('%Y%m%d%H%M%S%f')[:17],
+        'numero': gerar_numero_incidente(),
+        'titulo': dados_inc.get('titulo', ''),
+        'categoria': dados_inc.get('categoria', 'outro'),
+        'severidade': dados_inc.get('severidade', 'medio'),
+        'ambiente': dados_inc.get('ambiente', 'producao'),
+        'sistemas_afetados': dados_inc.get('sistemas_afetados', ''),
+        'descricao': dados_inc.get('descricao', ''),
+        'impacto_negocio': dados_inc.get('impacto_negocio', ''),
+        'causa_raiz': dados_inc.get('causa_raiz', ''),
+        'acoes_contencao': dados_inc.get('acoes_contencao', ''),
+        'solucao_aplicada': dados_inc.get('solucao_aplicada', ''),
+        'licoes_aprendidas': dados_inc.get('licoes_aprendidas', ''),
+        'acoes_preventivas': dados_inc.get('acoes_preventivas', ''),
+        'responsavel': dados_inc.get('responsavel', ''),
+        'equipe': dados_inc.get('equipe', ''),
+        'aprovador': '',
+        'data_deteccao': dados_inc.get('data_deteccao', ''),
+        'hora_deteccao': dados_inc.get('hora_deteccao', ''),
+        'data_resolucao': dados_inc.get('data_resolucao', ''),
+        'hora_resolucao': dados_inc.get('hora_resolucao', ''),
+        'status': 'aberto',
+        'checklist': [{'id': i['id'], 'item': i['item'], 'categoria': i['categoria'], 'marcado': False} for i in CHECKLIST_INCIDENTE],
+        'historico': [{
+            'data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+            'usuario': dados_inc.get('usuario', 'Sistema'),
+            'acao': 'Incidente registrado',
+            'status': 'aberto'
+        }],
+        'observacoes': [],
+        'data_criacao': datetime.now().strftime('%d/%m/%Y %H:%M'),
+        'data_atualizacao': datetime.now().strftime('%d/%m/%Y %H:%M'),
+        'data_fechamento': '',
+    }
+    dados['incidentes'].append(novo)
+    salvar_incidentes(dados)
+    return novo
+
+
+def atualizar_incidente(inc_id, dados_inc, usuario='Sistema'):
+    dados = carregar_incidentes()
+    campos = ['titulo', 'categoria', 'severidade', 'ambiente', 'sistemas_afetados',
+              'descricao', 'impacto_negocio', 'causa_raiz', 'acoes_contencao',
+              'solucao_aplicada', 'licoes_aprendidas', 'acoes_preventivas',
+              'responsavel', 'equipe', 'data_deteccao', 'hora_deteccao',
+              'data_resolucao', 'hora_resolucao']
+    for i, inc in enumerate(dados['incidentes']):
+        if inc['id'] == inc_id:
+            for campo in campos:
+                if campo in dados_inc:
+                    dados['incidentes'][i][campo] = dados_inc[campo]
+            dados['incidentes'][i]['data_atualizacao'] = datetime.now().strftime('%d/%m/%Y %H:%M')
+            dados['incidentes'][i]['historico'].append({
+                'data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+                'usuario': usuario,
+                'acao': 'Incidente atualizado',
+                'status': dados['incidentes'][i]['status']
+            })
+            salvar_incidentes(dados)
+            return dados['incidentes'][i]
+    return None
+
+
+def alterar_status_incidente(inc_id, novo_status, usuario='Sistema', observacao=''):
+    dados = carregar_incidentes()
+    for i, inc in enumerate(dados['incidentes']):
+        if inc['id'] == inc_id:
+            status_anterior = inc['status']
+            dados['incidentes'][i]['status'] = novo_status
+            dados['incidentes'][i]['data_atualizacao'] = datetime.now().strftime('%d/%m/%Y %H:%M')
+            if novo_status in ['resolvido', 'fechado', 'cancelado']:
+                dados['incidentes'][i]['data_fechamento'] = datetime.now().strftime('%d/%m/%Y %H:%M')
+            if novo_status == 'fechado':
+                dados['incidentes'][i]['aprovador'] = usuario
+            nome_ant = STATUS_INCIDENTE.get(status_anterior, {}).get('nome', status_anterior)
+            nome_nov = STATUS_INCIDENTE.get(novo_status, {}).get('nome', novo_status)
+            acao = f"Status alterado de '{nome_ant}' para '{nome_nov}'"
+            if observacao:
+                acao += f" - {observacao}"
+            dados['incidentes'][i]['historico'].append({
+                'data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+                'usuario': usuario,
+                'acao': acao,
+                'status': novo_status
+            })
+            salvar_incidentes(dados)
+            return dados['incidentes'][i]
+    return None
+
+
+def atualizar_checklist_incidente(inc_id, checklist, usuario='Sistema'):
+    dados = carregar_incidentes()
+    for i, inc in enumerate(dados['incidentes']):
+        if inc['id'] == inc_id:
+            dados['incidentes'][i]['checklist'] = checklist
+            dados['incidentes'][i]['data_atualizacao'] = datetime.now().strftime('%d/%m/%Y %H:%M')
+            marcados = sum(1 for x in checklist if x.get('marcado'))
+            dados['incidentes'][i]['historico'].append({
+                'data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+                'usuario': usuario,
+                'acao': f'Checklist atualizado ({marcados}/{len(checklist)} itens)',
+                'status': dados['incidentes'][i]['status']
+            })
+            salvar_incidentes(dados)
+            return dados['incidentes'][i]
+    return None
+
+
+def adicionar_observacao_incidente(inc_id, texto, usuario='Sistema'):
+    dados = carregar_incidentes()
+    for i, inc in enumerate(dados['incidentes']):
+        if inc['id'] == inc_id:
+            dados['incidentes'][i]['observacoes'].append({
+                'data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+                'usuario': usuario,
+                'texto': texto
+            })
+            dados['incidentes'][i]['data_atualizacao'] = datetime.now().strftime('%d/%m/%Y %H:%M')
+            salvar_incidentes(dados)
+            return dados['incidentes'][i]
+    return None
+
+
+def gerar_pdf_incidente(inc_id):
+    from fpdf import FPDF
+
+    inc = obter_incidente_por_id(inc_id)
+    if not inc:
+        return None
+
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_auto_page_break(auto=True, margin=15)
+
+    # Cabeçalho
+    pdf.set_font('Helvetica', 'B', 18)
+    pdf.set_text_color(26, 84, 144)
+    pdf.cell(0, 12, f"INCIDENTE DE TI - {inc['numero']}", ln=True, align='C')
+    pdf.ln(2)
+
+    status_info = STATUS_INCIDENTE.get(inc['status'], {})
+    pdf.set_font('Helvetica', 'B', 12)
+    pdf.set_text_color(80, 80, 80)
+    pdf.cell(0, 8, f"Status: {status_info.get('nome', inc['status'])}", ln=True, align='C')
+    pdf.ln(4)
+
+    def secao(titulo):
+        pdf.set_font('Helvetica', 'B', 13)
+        pdf.set_text_color(26, 84, 144)
+        pdf.cell(0, 10, titulo, ln=True)
+        pdf.set_draw_color(26, 84, 144)
+        pdf.line(10, pdf.get_y(), 200, pdf.get_y())
+        pdf.ln(3)
+        pdf.set_text_color(0, 0, 0)
+
+    def campo(label, valor):
+        if valor:
+            pdf.set_font('Helvetica', 'B', 10)
+            pdf.cell(55, 7, f"{label}:", 0)
+            pdf.set_font('Helvetica', '', 10)
+            pdf.cell(0, 7, str(valor), ln=True)
+
+    def bloco(label, valor):
+        if valor:
+            pdf.set_font('Helvetica', 'B', 10)
+            pdf.cell(0, 7, f"{label}:", ln=True)
+            pdf.set_font('Helvetica', '', 10)
+            pdf.multi_cell(0, 6, str(valor))
+            pdf.ln(2)
+
+    # Informações gerais
+    secao('INFORMACOES GERAIS')
+    campo('Numero', inc['numero'])
+    campo('Titulo', inc['titulo'])
+    campo('Categoria', CATEGORIAS_INCIDENTE.get(inc['categoria'], {}).get('nome', inc['categoria']))
+    campo('Severidade', SEVERIDADES_INCIDENTE.get(inc['severidade'], {}).get('nome', inc['severidade']))
+    campo('Ambiente Afetado', AMBIENTES_INCIDENTE.get(inc['ambiente'], {}).get('nome', inc['ambiente']))
+    campo('Responsavel', inc.get('responsavel', ''))
+    campo('Equipe', inc.get('equipe', ''))
+    campo('Data/Hora Deteccao', f"{inc.get('data_deteccao','')} {inc.get('hora_deteccao','')}".strip())
+    campo('Data/Hora Resolucao', f"{inc.get('data_resolucao','')} {inc.get('hora_resolucao','')}".strip())
+    pdf.ln(3)
+
+    # Detalhamento
+    secao('DETALHAMENTO DO INCIDENTE')
+    bloco('Sistemas/Servicos Afetados', inc.get('sistemas_afetados', ''))
+    bloco('Descricao do Incidente', inc.get('descricao', ''))
+    bloco('Impacto ao Negocio', inc.get('impacto_negocio', ''))
+
+    # Análise
+    if any(inc.get(k) for k in ['causa_raiz', 'acoes_contencao', 'solucao_aplicada']):
+        pdf.add_page()
+        secao('ANALISE E RESOLUCAO')
+        bloco('Causa Raiz', inc.get('causa_raiz', ''))
+        bloco('Acoes de Contencao', inc.get('acoes_contencao', ''))
+        bloco('Solucao Definitiva Aplicada', inc.get('solucao_aplicada', ''))
+
+    # Lições
+    if any(inc.get(k) for k in ['licoes_aprendidas', 'acoes_preventivas']):
+        secao('LICOES APRENDIDAS E PREVENCAO')
+        bloco('Licoes Aprendidas', inc.get('licoes_aprendidas', ''))
+        bloco('Acoes Preventivas', inc.get('acoes_preventivas', ''))
+
+    # Checklist
+    pdf.add_page()
+    secao('CHECKLIST DE ATENDIMENTO')
+    pdf.set_font('Helvetica', '', 10)
+    for item in inc.get('checklist', []):
+        marcado = '[X]' if item.get('marcado') else '[ ]'
+        pdf.cell(0, 7, f"{marcado} [{item.get('categoria','')}] {item['item']}", ln=True)
+
+    # Histórico
+    if inc.get('historico'):
+        pdf.ln(5)
+        secao('HISTORICO DO INCIDENTE')
+        pdf.set_font('Helvetica', '', 9)
+        for h in inc['historico']:
+            pdf.cell(0, 6, f"{h['data']} - {h['usuario']}: {h['acao']}", ln=True)
+
+    # Rodapé
+    pdf.ln(8)
+    pdf.set_font('Helvetica', 'I', 8)
+    pdf.set_text_color(128, 128, 128)
+    pdf.cell(0, 5, f"Documento gerado em {datetime.now().strftime('%d/%m/%Y as %H:%M')}", ln=True, align='C')
+    pdf.cell(0, 5, 'Sistema de Indicadores de TI - Modulo de Incidentes', ln=True, align='C')
+
+    return pdf.output()
+
+
+# ==================== FIM FUNÇÕES INCIDENTE ====================
+
 
 def carregar_gmuds():
     """Carrega dados das GMUDs"""
@@ -2344,6 +2661,172 @@ def api_estatisticas_gmud():
         stats['por_tipo'][tipo] = len([g for g in gmuds if g['tipo'] == tipo])
     
     return jsonify(stats)
+
+
+# ==================== ROTAS INCIDENTE ====================
+
+@app.route('/incidente')
+@login_required
+def incidente_lista():
+    return render_template('incidente_lista.html', active='incidente',
+                           status_incidente=STATUS_INCIDENTE,
+                           categorias=CATEGORIAS_INCIDENTE,
+                           severidades=SEVERIDADES_INCIDENTE)
+
+
+@app.route('/incidente/novo')
+@login_required
+def incidente_novo():
+    return render_template('incidente_form.html', active='incidente', incidente=None,
+                           categorias=CATEGORIAS_INCIDENTE,
+                           severidades=SEVERIDADES_INCIDENTE,
+                           ambientes=AMBIENTES_INCIDENTE,
+                           checklist=CHECKLIST_INCIDENTE)
+
+
+@app.route('/incidente/<inc_id>')
+@login_required
+def incidente_detalhe(inc_id):
+    inc = obter_incidente_por_id(inc_id)
+    if not inc:
+        return redirect(url_for('incidente_lista'))
+    return render_template('incidente_detalhe.html', active='incidente', incidente=inc,
+                           status_incidente=STATUS_INCIDENTE,
+                           categorias=CATEGORIAS_INCIDENTE,
+                           severidades=SEVERIDADES_INCIDENTE,
+                           ambientes=AMBIENTES_INCIDENTE)
+
+
+@app.route('/incidente/<inc_id>/editar')
+@login_required
+def incidente_editar(inc_id):
+    inc = obter_incidente_por_id(inc_id)
+    if not inc:
+        return redirect(url_for('incidente_lista'))
+    return render_template('incidente_form.html', active='incidente', incidente=inc,
+                           categorias=CATEGORIAS_INCIDENTE,
+                           severidades=SEVERIDADES_INCIDENTE,
+                           ambientes=AMBIENTES_INCIDENTE,
+                           checklist=CHECKLIST_INCIDENTE)
+
+
+# ==================== API INCIDENTE ====================
+
+@app.route('/api/incidente', methods=['GET'])
+@login_required
+def api_listar_incidentes():
+    dados = carregar_incidentes()
+    incs = dados.get('incidentes', [])
+    status = request.args.get('status')
+    categoria = request.args.get('categoria')
+    severidade = request.args.get('severidade')
+    if status:
+        incs = [i for i in incs if i['status'] == status]
+    if categoria:
+        incs = [i for i in incs if i['categoria'] == categoria]
+    if severidade:
+        incs = [i for i in incs if i['severidade'] == severidade]
+    incs = sorted(incs, key=lambda x: x.get('data_atualizacao', ''), reverse=True)
+    return jsonify(incs)
+
+
+@app.route('/api/incidente', methods=['POST'])
+@login_required
+def api_criar_incidente():
+    try:
+        dados_req = request.json
+        dados_req['usuario'] = session.get('nome', 'Sistema')
+        inc = criar_incidente(dados_req)
+        return jsonify({'success': True, 'incidente': inc})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+
+@app.route('/api/incidente/<inc_id>', methods=['GET'])
+@login_required
+def api_obter_incidente(inc_id):
+    inc = obter_incidente_por_id(inc_id)
+    if inc:
+        return jsonify(inc)
+    return jsonify({'error': 'Incidente não encontrado'}), 404
+
+
+@app.route('/api/incidente/<inc_id>', methods=['PUT'])
+@login_required
+def api_atualizar_incidente(inc_id):
+    try:
+        dados_req = request.json
+        usuario = session.get('nome', 'Sistema')
+        inc = atualizar_incidente(inc_id, dados_req, usuario)
+        if inc:
+            return jsonify({'success': True, 'incidente': inc})
+        return jsonify({'success': False, 'error': 'Incidente não encontrado'}), 404
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+
+@app.route('/api/incidente/<inc_id>/status', methods=['POST'])
+@login_required
+def api_alterar_status_incidente(inc_id):
+    try:
+        dados_req = request.json
+        novo_status = dados_req.get('status')
+        observacao = dados_req.get('observacao', '')
+        usuario = session.get('nome', 'Sistema')
+        inc = alterar_status_incidente(inc_id, novo_status, usuario, observacao)
+        if inc:
+            return jsonify({'success': True, 'incidente': inc})
+        return jsonify({'success': False, 'error': 'Incidente não encontrado'}), 404
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+
+@app.route('/api/incidente/<inc_id>/checklist', methods=['POST'])
+@login_required
+def api_checklist_incidente(inc_id):
+    try:
+        dados_req = request.json
+        checklist = dados_req.get('checklist', [])
+        usuario = session.get('nome', 'Sistema')
+        inc = atualizar_checklist_incidente(inc_id, checklist, usuario)
+        if inc:
+            return jsonify({'success': True, 'incidente': inc})
+        return jsonify({'success': False, 'error': 'Incidente não encontrado'}), 404
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+
+@app.route('/api/incidente/<inc_id>/observacao', methods=['POST'])
+@login_required
+def api_observacao_incidente(inc_id):
+    try:
+        dados_req = request.json
+        texto = dados_req.get('texto', '')
+        usuario = session.get('nome', 'Sistema')
+        inc = adicionar_observacao_incidente(inc_id, texto, usuario)
+        if inc:
+            return jsonify({'success': True, 'incidente': inc})
+        return jsonify({'success': False, 'error': 'Incidente não encontrado'}), 404
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+
+
+@app.route('/api/incidente/<inc_id>/pdf')
+@login_required
+def api_pdf_incidente(inc_id):
+    try:
+        inc = obter_incidente_por_id(inc_id)
+        if not inc:
+            return jsonify({'error': 'Incidente não encontrado'}), 404
+        pdf_bytes = gerar_pdf_incidente(inc_id)
+        return send_file(
+            io.BytesIO(pdf_bytes),
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name=f"{inc['numero']}.pdf"
+        )
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
 
 
 # ==================== API USUÁRIOS (ADMIN) ====================

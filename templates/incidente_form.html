@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="page-title mb-0">
+        {% if incidente %}
+        <i class="bi bi-pencil-square"></i> Editar Incidente - {{ incidente.numero }}
+        {% else %}
+        <i class="bi bi-shield-exclamation"></i> Registrar Incidente de TI
+        {% endif %}
+    </h1>
+    <a href="/incidente" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> Voltar
+    </a>
+</div>
+
+<form id="formIncidente">
+
+    <!-- Identificação -->
+    <div class="card mb-4">
+        <div class="card-header bg-danger text-white">
+            <i class="bi bi-info-circle"></i> Identificação do Incidente
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label fw-bold">Título do Incidente *</label>
+                    <input type="text" class="form-control" id="titulo" required
+                           value="{{ incidente.titulo if incidente else '' }}"
+                           placeholder="Ex: Queda de conectividade no switch core do 2º andar">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Categoria *</label>
+                    <select class="form-select" id="categoria" required>
+                        {% for key, val in categorias.items() %}
+                        <option value="{{ key }}"
+                            {% if incidente and incidente.categoria == key %}selected{% endif %}>
+                            {{ val.nome }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Severidade *</label>
+                    <select class="form-select" id="severidade" required>
+                        {% for key, val in severidades.items() %}
+                        <option value="{{ key }}"
+                            {% if incidente and incidente.severidade == key %}selected{% endif %}>
+                            {{ val.nome }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Ambiente Afetado *</label>
+                    <select class="form-select" id="ambiente" required>
+                        {% for key, val in ambientes.items() %}
+                        <option value="{{ key }}"
+                            {% if incidente and incidente.ambiente == key %}selected{% endif %}>
+                            {{ val.nome }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-bold">Sistemas / Serviços Afetados *</label>
+                    <textarea class="form-control" id="sistemas_afetados" rows="2" required
+                              placeholder="Ex: ERP SAP, VPN corporativa, Servidores de arquivo FS01 e FS02">{{ incidente.sistemas_afetados if incidente else '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detalhamento -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-file-text"></i> Detalhamento
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label fw-bold">Descrição do Incidente *</label>
+                    <textarea class="form-control" id="descricao" rows="4" required
+                              placeholder="Descreva detalhadamente o que ocorreu, sintomas observados e impacto imediato...">{{ incidente.descricao if incidente else '' }}</textarea>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-bold">Impacto ao Negócio</label>
+                    <textarea class="form-control" id="impacto_negocio" rows="2"
+                              placeholder="Ex: Impossibilidade de emissão de notas fiscais, 150 usuários sem acesso ao sistema...">{{ incidente.impacto_negocio if incidente else '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Análise e Resolução -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-search"></i> Análise e Resolução
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label fw-bold">Causa Raiz (Root Cause Analysis)</label>
+                    <textarea class="form-control" id="causa_raiz" rows="3"
+                              placeholder="Identifique a causa raiz do incidente após análise...">{{ incidente.causa_raiz if incidente else '' }}</textarea>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-bold">Ações de Contenção Tomadas</label>
+                    <textarea class="form-control" id="acoes_contencao" rows="3"
+                              placeholder="Passo a passo das ações imediatas de contenção:
+1. Isolar segmento de rede afetado
+2. Acionar fornecedor X
+3. Redirecionar tráfego pelo link redundante">{{ incidente.acoes_contencao if incidente else '' }}</textarea>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-bold">Solução Definitiva Aplicada</label>
+                    <textarea class="form-control" id="solucao_aplicada" rows="3"
+                              placeholder="Descreva a solução definitiva implementada para resolver o incidente...">{{ incidente.solucao_aplicada if incidente else '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lições Aprendidas -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-lightbulb"></i> Lições Aprendidas e Prevenção
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Lições Aprendidas</label>
+                    <textarea class="form-control" id="licoes_aprendidas" rows="3"
+                              placeholder="O que aprendemos com este incidente?">{{ incidente.licoes_aprendidas if incidente else '' }}</textarea>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Ações Preventivas</label>
+                    <textarea class="form-control" id="acoes_preventivas" rows="3"
+                              placeholder="Quais ações serão tomadas para evitar recorrência?">{{ incidente.acoes_preventivas if incidente else '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Responsabilidade e Datas -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-people"></i> Responsabilidade e Cronologia
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Responsável pelo Incidente *</label>
+                    <input type="text" class="form-control" id="responsavel" required
+                           value="{{ incidente.responsavel if incidente else '' }}"
+                           placeholder="Nome do responsável">
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Equipe de Atendimento</label>
+                    <input type="text" class="form-control" id="equipe"
+                           value="{{ incidente.equipe if incidente else '' }}"
+                           placeholder="Ex: NOC, Infraestrutura, Suporte N2">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">Data de Detecção *</label>
+                    <input type="date" class="form-control" id="data_deteccao" required
+                           value="{{ incidente.data_deteccao if incidente else '' }}">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">Hora de Detecção</label>
+                    <input type="time" class="form-control" id="hora_deteccao"
+                           value="{{ incidente.hora_deteccao if incidente else '' }}">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">Data de Resolução</label>
+                    <input type="date" class="form-control" id="data_resolucao"
+                           value="{{ incidente.data_resolucao if incidente else '' }}">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label fw-bold">Hora de Resolução</label>
+                    <input type="time" class="form-control" id="hora_resolucao"
+                           value="{{ incidente.hora_resolucao if incidente else '' }}">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checklist -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-check2-square"></i> Checklist de Atendimento
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {% set checklist_items = incidente.checklist if incidente else checklist %}
+                {% for item in checklist_items %}
+                <div class="col-md-6 mb-2">
+                    <div class="form-check">
+                        <input class="form-check-input checklist-item" type="checkbox"
+                               id="check_{{ item.id }}" data-id="{{ item.id }}"
+                               {% if item.marcado %}checked{% endif %}>
+                        <label class="form-check-label" for="check_{{ item.id }}">
+                            <small class="badge bg-light text-dark border">{{ item.categoria }}</small>
+                            {{ item.item }}
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Botões -->
+    <div class="d-flex gap-2 mb-4">
+        <button type="submit" class="btn btn-danger">
+            <i class="bi bi-save"></i> Salvar Incidente
+        </button>
+        <a href="/incidente" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const incidenteId = '{{ incidente.id if incidente else "" }}';
+const isEdicao = incidenteId !== '';
+
+document.getElementById('formIncidente').addEventListener('submit', async e => {
+    e.preventDefault();
+
+    const checklist = [];
+    document.querySelectorAll('.checklist-item').forEach(item => {
+        checklist.push({
+            id: parseInt(item.dataset.id),
+            item: item.nextElementSibling.textContent.trim().split('\n').pop().trim(),
+            categoria: item.nextElementSibling.querySelector('.badge') ? item.nextElementSibling.querySelector('.badge').textContent.trim() : '',
+            marcado: item.checked
+        });
+    });
+
+    const dados = {
+        titulo: document.getElementById('titulo').value,
+        categoria: document.getElementById('categoria').value,
+        severidade: document.getElementById('severidade').value,
+        ambiente: document.getElementById('ambiente').value,
+        sistemas_afetados: document.getElementById('sistemas_afetados').value,
+        descricao: document.getElementById('descricao').value,
+        impacto_negocio: document.getElementById('impacto_negocio').value,
+        causa_raiz: document.getElementById('causa_raiz').value,
+        acoes_contencao: document.getElementById('acoes_contencao').value,
+        solucao_aplicada: document.getElementById('solucao_aplicada').value,
+        licoes_aprendidas: document.getElementById('licoes_aprendidas').value,
+        acoes_preventivas: document.getElementById('acoes_preventivas').value,
+        responsavel: document.getElementById('responsavel').value,
+        equipe: document.getElementById('equipe').value,
+        data_deteccao: document.getElementById('data_deteccao').value,
+        hora_deteccao: document.getElementById('hora_deteccao').value,
+        data_resolucao: document.getElementById('data_resolucao').value,
+        hora_resolucao: document.getElementById('hora_resolucao').value,
+    };
+
+    showLoading();
+    try {
+        const url = isEdicao ? `/api/incidente/${incidenteId}` : '/api/incidente';
+        const method = isEdicao ? 'PUT' : 'POST';
+
+        const resp = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dados)
+        });
+        const result = await resp.json();
+
+        if (result.success) {
+            const id = result.incidente.id;
+            // salvar checklist se edição
+            if (isEdicao) {
+                await fetch(`/api/incidente/${incidenteId}/checklist`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ checklist })
+                });
+            }
+            showToast(isEdicao ? 'Incidente atualizado!' : 'Incidente registrado!', 'success');
+            setTimeout(() => { window.location.href = `/incidente/${id}`; }, 1000);
+        } else {
+            showToast('Erro: ' + result.error, 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao salvar incidente', 'error');
+    }
+    hideLoading();
+});
+</script>
+{% endblock %}

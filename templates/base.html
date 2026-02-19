@@ -103,6 +103,11 @@
                         <i class="bi bi-clipboard2-check"></i> GMUD
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if active == 'incidente' %}active{% endif %}" href="/incidente">
+                        <i class="bi bi-shield-exclamation"></i> Incidentes
+                    </a>
+                </li>
                 {% if session.get('perfil') == 'admin' %}
                 <li class="nav-item">
                     <a class="nav-link {% if active == 'usuarios' %}active{% endif %}" href="/usuarios">

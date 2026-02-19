@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="page-title mb-1">{{ incidente.numero }}</h1>
+        <span class="badge bg-{{ status_incidente[incidente.status].cor }} fs-6">
+            {{ status_incidente[incidente.status].icone }}
+            {{ status_incidente[incidente.status].nome }}
+        </span>
+        &nbsp;
+        <span class="badge bg-{{ severidades[incidente.severidade].cor }}">
+            {{ severidades[incidente.severidade].nome }}
+        </span>
+        &nbsp;
+        <span class="badge bg-{{ categorias[incidente.categoria].cor }}">
+            {{ categorias[incidente.categoria].nome }}
+        </span>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/incidente" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Voltar
+        </a>
+        <a href="/api/incidente/{{ incidente.id }}/pdf" class="btn btn-outline-danger" target="_blank">
+            <i class="bi bi-file-pdf"></i> PDF
+        </a>
+        {% if incidente.status not in ['fechado', 'cancelado'] %}
+        <a href="/incidente/{{ incidente.id }}/editar" class="btn btn-warning">
+            <i class="bi bi-pencil"></i> Editar
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row">
+    <!-- Coluna Principal -->
+    <div class="col-lg-8">
+
+        <!-- Informações Gerais -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-info-circle"></i> Informações Gerais
+            </div>
+            <div class="card-body">
+                <h4>{{ incidente.titulo }}</h4>
+
+                <div class="row mt-3">
+                    <div class="col-md-4 mb-3">
+                        <strong>Categoria:</strong><br>
+                        <span class="badge bg-{{ categorias[incidente.categoria].cor }}">
+                            {{ categorias[incidente.categoria].nome }}
+                        </span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <strong>Severidade:</strong><br>
+                        <span class="badge bg-{{ severidades[incidente.severidade].cor }}">
+                            {{ severidades[incidente.severidade].nome }}
+                        </span>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <strong>Ambiente:</strong><br>
+                        <span class="badge bg-{{ ambientes[incidente.ambiente].cor }}">
+                            {{ ambientes[incidente.ambiente].nome }}
+                        </span>
+                    </div>
+                </div>
+                <hr>
+                <h6>Sistemas / Serviços Afetados</h6>
+                <p class="text-muted" style="white-space: pre-line;">{{ incidente.sistemas_afetados or 'Não informado' }}</p>
+
+                <h6>Descrição do Incidente</h6>
+                <p class="text-muted" style="white-space: pre-line;">{{ incidente.descricao }}</p>
+
+                {% if incidente.impacto_negocio %}
+                <h6>Impacto ao Negócio</h6>
+                <p class="text-muted" style="white-space: pre-line;">{{ incidente.impacto_negocio }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Análise e Resolução -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-search"></i> Análise e Resolução
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-tabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active" data-bs-toggle="tab" href="#tabCausa">Causa Raiz</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#tabContencao">Contenção</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#tabSolucao">Solução</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="tab" href="#tabLicoes">Lições</a>
+                    </li>
+                </ul>
+                <div class="tab-content pt-3">
+                    <div class="tab-pane fade show active" id="tabCausa">
+                        <pre class="bg-light p-3 rounded" style="white-space: pre-wrap;">{{ incidente.causa_raiz or 'Não informado' }}</pre>
+                    </div>
+                    <div class="tab-pane fade" id="tabContencao">
+                        <pre class="bg-light p-3 rounded" style="white-space: pre-wrap;">{{ incidente.acoes_contencao or 'Não informado' }}</pre>
+                    </div>
+                    <div class="tab-pane fade" id="tabSolucao">
+                        <pre class="bg-light p-3 rounded" style="white-space: pre-wrap;">{{ incidente.solucao_aplicada or 'Não informado' }}</pre>
+                    </div>
+                    <div class="tab-pane fade" id="tabLicoes">
+                        <h6>Lições Aprendidas</h6>
+                        <pre class="bg-light p-3 rounded" style="white-space: pre-wrap;">{{ incidente.licoes_aprendidas or 'Não informado' }}</pre>
+                        <h6 class="mt-3">Ações Preventivas</h6>
+                        <pre class="bg-light p-3 rounded" style="white-space: pre-wrap;">{{ incidente.acoes_preventivas or 'Não informado' }}</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Checklist -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="bi bi-check2-square"></i> Checklist de Atendimento</span>
+                <span id="checklistProgress" class="badge bg-secondary">0/0</span>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for item in incidente.checklist %}
+                    <div class="col-md-6 mb-2">
+                        <div class="form-check">
+                            <input class="form-check-input checklist-item" type="checkbox"
+                                   id="check_{{ item.id }}" data-id="{{ item.id }}"
+                                   {% if item.marcado %}checked{% endif %}
+                                   {% if incidente.status in ['fechado', 'cancelado'] %}disabled{% endif %}>
+                            <label class="form-check-label {% if item.marcado %}text-decoration-line-through text-muted{% endif %}"
+                                   for="check_{{ item.id }}">
+                                <small class="badge bg-light text-dark border">{{ item.categoria }}</small>
+                                {{ item.item }}
+                            </label>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if incidente.status not in ['fechado', 'cancelado'] %}
+                <button class="btn btn-sm btn-outline-primary mt-2" onclick="salvarChecklist()">
+                    <i class="bi bi-save"></i> Salvar Checklist
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Observações -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-chat-dots"></i> Observações
+            </div>
+            <div class="card-body">
+                <div id="listaObservacoes">
+                    {% if incidente.observacoes %}
+                    {% for obs in incidente.observacoes %}
+                    <div class="border-bottom pb-2 mb-2">
+                        <small class="text-muted">{{ obs.data }} - {{ obs.usuario }}</small>
+                        <p class="mb-0">{{ obs.texto }}</p>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <p class="text-muted">Nenhuma observação</p>
+                    {% endif %}
+                </div>
+
+                {% if incidente.status not in ['fechado', 'cancelado'] %}
+                <hr>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="novaObservacao"
+                           placeholder="Adicionar observação...">
+                    <button class="btn btn-outline-primary" onclick="adicionarObservacao()">
+                        <i class="bi bi-plus"></i> Adicionar
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Coluna Lateral -->
+    <div class="col-lg-4">
+
+        <!-- Ações de Status -->
+        <div class="card mb-4">
+            <div class="card-header bg-danger text-white">
+                <i class="bi bi-lightning"></i> Ações do Incidente
+            </div>
+            <div class="card-body">
+                {% if incidente.status == 'aberto' %}
+                <button class="btn btn-warning w-100 mb-2" onclick="alterarStatus('em_investigacao')">
+                    <i class="bi bi-search"></i> Iniciar Investigação
+                </button>
+                {% endif %}
+
+                {% if incidente.status == 'em_investigacao' %}
+                <button class="btn btn-info w-100 mb-2" onclick="alterarStatus('em_contencao')">
+                    <i class="bi bi-shield-check"></i> Aplicar Contenção
+                </button>
+                {% endif %}
+
+                {% if incidente.status in ['em_investigacao', 'em_contencao'] %}
+                <button class="btn btn-success w-100 mb-2" onclick="alterarStatus('resolvido')">
+                    <i class="bi bi-check-circle"></i> Marcar como Resolvido
+                </button>
+                {% endif %}
+
+                {% if incidente.status == 'resolvido' %}
+                <button class="btn btn-secondary w-100 mb-2" onclick="alterarStatus('fechado', 'Confirmar fechamento do incidente')">
+                    <i class="bi bi-lock"></i> Fechar Incidente
+                </button>
+                {% endif %}
+
+                {% if incidente.status not in ['fechado', 'cancelado', 'resolvido'] %}
+                <hr>
+                <button class="btn btn-outline-danger w-100" onclick="alterarStatus('cancelado', 'Motivo do cancelamento')">
+                    <i class="bi bi-x-lg"></i> Cancelar Incidente
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Responsáveis -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-people"></i> Responsabilidade
+            </div>
+            <div class="card-body">
+                <p class="mb-1"><strong>Responsável:</strong> {{ incidente.responsavel }}</p>
+                <p class="mb-1"><strong>Equipe:</strong> {{ incidente.equipe or 'Não informada' }}</p>
+                <p class="mb-0"><strong>Fechado por:</strong> {{ incidente.aprovador or 'Pendente' }}</p>
+            </div>
+        </div>
+
+        <!-- Cronologia -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-calendar-event"></i> Cronologia
+            </div>
+            <div class="card-body small">
+                <p class="mb-1">
+                    <strong>Detecção:</strong>
+                    {{ incidente.data_deteccao or '-' }} {{ incidente.hora_deteccao or '' }}
+                </p>
+                <p class="mb-1">
+                    <strong>Resolução:</strong>
+                    {{ incidente.data_resolucao or 'Em andamento' }} {{ incidente.hora_resolucao or '' }}
+                </p>
+                {% if incidente.data_fechamento %}
+                <p class="mb-1"><strong>Fechamento:</strong> {{ incidente.data_fechamento }}</p>
+                {% endif %}
+                <hr class="my-2">
+                <p class="mb-1"><strong>Registrado em:</strong> {{ incidente.data_criacao }}</p>
+                <p class="mb-0"><strong>Atualizado em:</strong> {{ incidente.data_atualizacao }}</p>
+            </div>
+        </div>
+
+        <!-- Histórico -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-journal-text"></i> Histórico
+            </div>
+            <div class="card-body" style="max-height: 300px; overflow-y: auto;">
+                {% for h in incidente.historico|reverse %}
+                <div class="border-bottom pb-2 mb-2">
+                    <small class="text-muted d-block">{{ h.data }}</small>
+                    <small class="fw-bold">{{ h.usuario }}</small>
+                    <small class="d-block">{{ h.acao }}</small>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal confirmação de status -->
+<div class="modal fade" id="modalStatus" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirmar Ação</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="statusParaAlterar">
+                <textarea class="form-control" id="observacaoStatus" rows="3"
+                          placeholder="Digite uma observação (opcional)..."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-danger" onclick="confirmarStatus()">Confirmar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const incidenteId = '{{ incidente.id }}';
+let modalStatus;
+
+document.addEventListener('DOMContentLoaded', () => {
+    modalStatus = new bootstrap.Modal(document.getElementById('modalStatus'));
+    atualizarProgressoChecklist();
+});
+
+function atualizarProgressoChecklist() {
+    const items = document.querySelectorAll('.checklist-item');
+    const marcados = document.querySelectorAll('.checklist-item:checked').length;
+    document.getElementById('checklistProgress').textContent = `${marcados}/${items.length}`;
+}
+
+async function salvarChecklist() {
+    const checklist = [];
+    document.querySelectorAll('.checklist-item').forEach(item => {
+        checklist.push({
+            id: parseInt(item.dataset.id),
+            item: item.nextElementSibling.textContent.trim(),
+            marcado: item.checked
+        });
+    });
+    showLoading();
+    try {
+        const resp = await fetch(`/api/incidente/${incidenteId}/checklist`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ checklist })
+        });
+        const result = await resp.json();
+        if (result.success) {
+            showToast('Checklist salvo!', 'success');
+            atualizarProgressoChecklist();
+        } else {
+            showToast('Erro ao salvar', 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao salvar', 'error');
+    }
+    hideLoading();
+}
+
+function alterarStatus(novoStatus, placeholder = null) {
+    document.getElementById('statusParaAlterar').value = novoStatus;
+    document.getElementById('observacaoStatus').value = '';
+    document.getElementById('observacaoStatus').placeholder = placeholder || 'Observação (opcional)...';
+    modalStatus.show();
+}
+
+async function confirmarStatus() {
+    const novoStatus = document.getElementById('statusParaAlterar').value;
+    const observacao = document.getElementById('observacaoStatus').value;
+    modalStatus.hide();
+    showLoading();
+    try {
+        const resp = await fetch(`/api/incidente/${incidenteId}/status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: novoStatus, observacao })
+        });
+        const result = await resp.json();
+        if (result.success) {
+            showToast('Status atualizado!', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showToast('Erro: ' + result.error, 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao alterar status', 'error');
+    }
+    hideLoading();
+}
+
+async function adicionarObservacao() {
+    const texto = document.getElementById('novaObservacao').value.trim();
+    if (!texto) {
+        showToast('Digite uma observação', 'warning');
+        return;
+    }
+    showLoading();
+    try {
+        const resp = await fetch(`/api/incidente/${incidenteId}/observacao`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ texto })
+        });
+        const result = await resp.json();
+        if (result.success) {
+            showToast('Observação adicionada!', 'success');
+            document.getElementById('novaObservacao').value = '';
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showToast('Erro ao adicionar', 'error');
+        }
+    } catch (e) {
+        showToast('Erro ao adicionar', 'error');
+    }
+    hideLoading();
+}
+
+document.querySelectorAll('.checklist-item').forEach(item => {
+    item.addEventListener('change', function () {
+        const label = this.nextElementSibling;
+        if (this.checked) {
+            label.classList.add('text-decoration-line-through', 'text-muted');
+        } else {
+            label.classList.remove('text-decoration-line-through', 'text-muted');
+        }
+        atualizarProgressoChecklist();
+    });
+});
+</script>
+{% endblock %}
