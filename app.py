@@ -187,14 +187,16 @@ USUARIOS_PADRAO = {
         'nome': 'Administrador',
         'perfil': 'admin',
         'versao': VERSAO_USUARIOS,
-        'criado_em': '2026-01-05 00:00:00'
+        'criado_em': '2026-01-05 00:00:00',
+        'historico': [{'data': '05/01/2026 00:00', 'usuario': 'sistema', 'acao': 'Usuário padrão criado pelo sistema'}]
     },
     'suporte': {
         'senha': hashlib.sha256('suporte123'.encode()).hexdigest(),
         'nome': 'Suporte Técnico',
         'perfil': 'suporte',
         'versao': VERSAO_USUARIOS,
-        'criado_em': '2026-01-05 00:00:00'
+        'criado_em': '2026-01-05 00:00:00',
+        'historico': [{'data': '05/01/2026 00:00', 'usuario': 'sistema', 'acao': 'Usuário padrão criado pelo sistema'}]
     }
 }
 
@@ -204,12 +206,15 @@ def carregar_usuarios():
     if os.path.exists(ARQUIVO_USUARIOS):
         with open(ARQUIVO_USUARIOS, 'r', encoding='utf-8') as f:
             usuarios = json.load(f)
-        # Migrar registros sem versão
+        # Migrar registros sem versão ou sem historico
         atualizado = False
         for dados in usuarios.values():
             if 'versao' not in dados:
                 dados['versao'] = VERSAO_USUARIOS
                 dados.setdefault('criado_em', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+                atualizado = True
+            if 'historico' not in dados:
+                dados['historico'] = []
                 atualizado = True
         if atualizado:
             salvar_usuarios(usuarios)
@@ -224,6 +229,7 @@ def salvar_usuarios(usuarios):
     for dados in usuarios.values():
         dados.setdefault('versao', VERSAO_USUARIOS)
         dados.setdefault('criado_em', datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+        dados.setdefault('historico', [])
     with open(ARQUIVO_USUARIOS, 'w', encoding='utf-8') as f:
         json.dump(usuarios, f, ensure_ascii=False, indent=2)
 
@@ -1810,8 +1816,13 @@ def alterar_senha():
         
         usuarios = carregar_usuarios()
         usuarios[usuario]['senha'] = hashlib.sha256(nova_senha.encode()).hexdigest()
+        usuarios[usuario].setdefault('historico', []).append({
+            'data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+            'usuario': usuario,
+            'acao': 'Senha alterada pelo próprio usuário'
+        })
         salvar_usuarios(usuarios)
-        
+
         return render_template('alterar_senha.html', sucesso='Senha alterada com sucesso!')
     
     return render_template('alterar_senha.html')
@@ -2870,9 +2881,14 @@ def api_criar_usuario():
             'nome': nome,
             'perfil': perfil,
             'versao': VERSAO_USUARIOS,
-            'criado_em': datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            'criado_em': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+            'historico': [{
+                'data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+                'usuario': session.get('usuario', 'sistema'),
+                'acao': f'Usuário criado com perfil {perfil}'
+            }]
         }
-        
+
         salvar_usuarios(usuarios)
         return jsonify({'success': True})
     except Exception as e:
@@ -2900,9 +2916,24 @@ def api_resetar_senha(usuario):
     if usuario in usuarios:
         nova_senha = 'mudar123'
         usuarios[usuario]['senha'] = hashlib.sha256(nova_senha.encode()).hexdigest()
+        usuarios[usuario].setdefault('historico', []).append({
+            'data': datetime.now().strftime('%d/%m/%Y %H:%M'),
+            'usuario': session.get('usuario', 'admin'),
+            'acao': 'Senha resetada pelo administrador'
+        })
         salvar_usuarios(usuarios)
         return jsonify({'success': True, 'nova_senha': nova_senha})
     return jsonify({'success': False, 'error': 'Usuário não encontrado'}), 404
+
+
+@app.route('/api/usuarios/<usuario>/historico', methods=['GET'])
+@admin_required
+def api_historico_usuario(usuario):
+    usuarios = carregar_usuarios()
+    if usuario not in usuarios:
+        return jsonify({'success': False, 'error': 'Usuário não encontrado'}), 404
+    historico = usuarios[usuario].get('historico', [])
+    return jsonify({'success': True, 'historico': list(reversed(historico)), 'nome': usuarios[usuario]['nome']})
 
 
 if __name__ == '__main__':

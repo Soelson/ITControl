@@ -92,15 +92,37 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Histórico de Usuário -->
+<div class="modal fade" id="modalHistorico" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-clock-history"></i> Histórico: <span id="nomeHistorico"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="listaHistorico">
+                    <div class="text-center text-muted">Carregando...</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 let modalExcluir;
+let modalHistorico;
 let usuarioParaExcluir = '';
 
 document.addEventListener('DOMContentLoaded', () => {
     modalExcluir = new bootstrap.Modal(document.getElementById('modalExcluir'));
+    modalHistorico = new bootstrap.Modal(document.getElementById('modalHistorico'));
     carregarUsuarios();
 });
 
@@ -126,6 +148,9 @@ async function carregarUsuarios() {
                     </span>
                 </td>
                 <td class="text-center">
+                    <button class="btn btn-outline-info btn-sm" onclick="verHistorico('${u.usuario}')" title="Ver Histórico">
+                        <i class="bi bi-clock-history"></i>
+                    </button>
                     <button class="btn btn-outline-warning btn-sm" onclick="resetarSenha('${u.usuario}')" title="Resetar Senha">
                         <i class="bi bi-key"></i>
                     </button>
@@ -203,12 +228,12 @@ function excluirUsuario(usuario) {
 
 async function confirmarExclusao() {
     modalExcluir.hide();
-    
+
     showLoading();
     try {
         const resp = await fetch(`/api/usuarios/${usuarioParaExcluir}`, { method: 'DELETE' });
         const result = await resp.json();
-        
+
         if (result.success) {
             showToast('Usuário excluído!');
             carregarUsuarios();
@@ -219,6 +244,52 @@ async function confirmarExclusao() {
         showToast('Erro ao excluir', 'error');
     }
     hideLoading();
+}
+
+async function verHistorico(usuario) {
+    document.getElementById('nomeHistorico').textContent = usuario;
+    document.getElementById('listaHistorico').innerHTML = '<div class="text-center text-muted">Carregando...</div>';
+    modalHistorico.show();
+
+    try {
+        const resp = await fetch(`/api/usuarios/${usuario}/historico`);
+        const result = await resp.json();
+
+        if (!result.success) {
+            document.getElementById('listaHistorico').innerHTML = '<div class="text-danger">Erro ao carregar histórico.</div>';
+            return;
+        }
+
+        document.getElementById('nomeHistorico').textContent = result.nome;
+
+        if (result.historico.length === 0) {
+            document.getElementById('listaHistorico').innerHTML = '<div class="text-center text-muted">Nenhum registro no histórico.</div>';
+            return;
+        }
+
+        document.getElementById('listaHistorico').innerHTML = `
+            <table class="table table-sm table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:160px">Data/Hora</th>
+                        <th style="width:130px">Responsável</th>
+                        <th>Ação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${result.historico.map(h => `
+                        <tr>
+                            <td class="text-muted small">${h.data}</td>
+                            <td><strong>${h.usuario}</strong></td>
+                            <td>${h.acao}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        `;
+    } catch (e) {
+        document.getElementById('listaHistorico').innerHTML = '<div class="text-danger">Erro ao carregar histórico.</div>';
+    }
 }
 </script>
 {% endblock %}
